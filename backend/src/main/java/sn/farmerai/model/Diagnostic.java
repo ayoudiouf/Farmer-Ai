@@ -21,8 +21,10 @@ public class Diagnostic {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", nullable = false)
+    @JoinColumn(name = "user_id", nullable = true)
     private User agriculteur;
+
+    private String guestDeviceId; // identifiant de l'appareil si diagnostic réalisé en mode invité
 
     private String cultureConcernee; // ex: mil, arachide, tomate
 

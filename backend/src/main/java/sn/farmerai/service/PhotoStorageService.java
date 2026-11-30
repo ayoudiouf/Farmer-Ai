@@ -41,6 +41,21 @@ public class PhotoStorageService {
         return dossierJour + "/" + nomFichier;
     }
 
+    public Path charger(String cheminRelatif) throws IOException {
+        if (cheminRelatif == null || cheminRelatif.contains("..")) {
+            throw new IllegalArgumentException("Chemin de photo invalide.");
+        }
+        Path base = Paths.get(basePath).toAbsolutePath().normalize();
+        Path path = base.resolve(cheminRelatif).normalize();
+        if (!path.startsWith(base)) {
+            throw new SecurityException("Tentative d'accès non autorisé hors du stockage photos.");
+        }
+        if (!Files.exists(path)) {
+            throw new java.io.FileNotFoundException("Photo introuvable : " + cheminRelatif);
+        }
+        return path;
+    }
+
     private String extraireExtension(String nomOriginal) {
         if (nomOriginal == null || !nomOriginal.contains(".")) {
             return ".jpg";

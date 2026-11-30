@@ -27,6 +27,9 @@ public class SecurityConfig {
     private final JwtAuthFilter jwtAuthFilter;
     private final CustomUserDetailsService userDetailsService;
 
+    @org.springframework.beans.factory.annotation.Value("${cors.allowed-origins:}")
+    private String additionalAllowedOrigins;
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -51,9 +54,25 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .csrf(csrf -> csrf.disable())
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .exceptionHandling(ex -> ex
+                .authenticationEntryPoint((request, response, authException) -> {
+                    response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write("{\"code\":\"UNAUTHORIZED\",\"message\":\"Jeton d'authentification absent ou expiré.\"}");
+                })
+                .accessDeniedHandler((request, response, accessDeniedException) -> {
+                    response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_FORBIDDEN);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write("{\"code\":\"FORBIDDEN\",\"message\":\"Accès refusé. Rôle insuffisant.\"}");
+                })
+            )
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/auth/**", "/api/ussd/**").permitAll()
-                .requestMatchers("/api/auth/forgot-password").permitAll()
+                .requestMatchers("/api/auth/**", "/api/guest/**", "/api/ussd/**", "/api/whatsapp/**").permitAll()
+                .requestMatchers("/api/diagnostics/analyser", "/api/diagnostics/invite/**").permitAll()
+                .requestMatchers("/api/conseils/demander").permitAll()
+                .requestMatchers("/api/paiements/webhook").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/tracking/page-view").permitAll()
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
             )
             .authenticationProvider(authenticationProvider())
@@ -64,10 +83,24 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        //config.setAllowedOrigins(List.of("http://localhost:4200"));
-        config.setAllowedOrigins(List.of("http://localhost:4200", "https://farmerai.tech", "https://www.farmerai.tech", "https://farmer-ai-six.vercel.app"));
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("*"));
+        java.util.List<String> origins = new java.util.ArrayList<>(java.util.List.of(
+                "http://localhost:4200",
+                "https://farmerai.tech",
+                "https://www.farmerai.tech",
+                "https://api.farmerai.tech",
+                "https://farmer-ai-six.vercel.app"
+        ));
+        if (additionalAllowedOrigins != null && !additionalAllowedOrigins.isBlank()) {
+            for (String origin : additionalAllowedOrigins.split(",")) {
+                String trimmed = origin.trim();
+                if (!trimmed.isEmpty() && !origins.contains(trimmed)) {
+                    origins.add(trimmed);
+                }
+            }
+        }
+        config.setAllowedOrigins(origins);
+        config.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(java.util.List.of("*"));
         config.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);

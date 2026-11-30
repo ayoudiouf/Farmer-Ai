@@ -21,18 +21,26 @@ public class User {
     private Long id;
     private String photoUrl;
 
-    @Column(nullable = false, unique = true)
-    private String telephone; // numéro utilisé pour WhatsApp/USSD
+    @Column(unique = true)
+    private String telephone; // numéro utilisé pour WhatsApp/USSD / OTP
+
+    @Column(unique = true)
+    private String email;
+
+    @Column(unique = true)
+    private String googleId;
 
     private String nomComplet;
 
     private String region; // pour conseils agronomiques localisés
 
+    private String culturePrincipale; // renseigné lors de l'onboarding rapide
+
     @Enumerated(EnumType.STRING)
     private LangueLocale langue; // FRANCAIS, WOLOF, DIOLA, SERERE
 
-    @Column(nullable = false)
-    private String motDePasseHash;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String motDePasseHash; // optionnel (auth sans mot de passe OTP / Google)
 
     @Enumerated(EnumType.STRING)
     private Role role; // AGRICULTEUR, COOPERATIVE, ADMIN

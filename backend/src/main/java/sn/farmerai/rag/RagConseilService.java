@@ -63,16 +63,20 @@ public class RagConseilService {
                 "messages", List.of(Map.of("role", "user", "content", question))
         );
 
+        if (anthropicApiKey == null || anthropicApiKey.isBlank()) {
+            FicheAgronomique topFiche = fichesPertinentes.get(0);
+            String reponseLocale = "Conseil agronomique (" + topFiche.source() + ") :\n" + topFiche.contenu();
+            return new ReponseConseil(reponseLocale, fichesPertinentes.stream().map(FicheAgronomique::titre).toList());
+        }
+
         try {
             Map<String, Object> response = appelerAnthropic(body);
             String texte = extraireTexte(response);
             List<String> sources = fichesPertinentes.stream().map(FicheAgronomique::titre).toList();
             return new ReponseConseil(texte, sources);
         } catch (RuntimeException e) {
-            return new ReponseConseil(
-                    "Le service de conseil est momentanément indisponible. Réessayez dans quelques minutes.",
-                    List.of()
-            );
+            FicheAgronomique topFiche = fichesPertinentes.get(0);
+            return new ReponseConseil(topFiche.contenu(), List.of(topFiche.titre() + " (" + topFiche.source() + ")"));
         }
     }
 

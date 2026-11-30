@@ -13,6 +13,18 @@ import sn.farmerai.service.PhotoStorageService;
 
 import java.io.IOException;
 
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.http.MediaType;
+import org.springframework.util.AntPathMatcher;
+import org.springframework.web.servlet.HandlerMapping;
+import jakarta.servlet.http.HttpServletRequest;
+import sn.farmerai.service.CurrentUserResolver;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
@@ -21,11 +33,11 @@ public class ProfilController {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final PhotoStorageService photoStorageService;
+    private final CurrentUserResolver currentUserResolver;
 
     private User utilisateurConnecte() {
-        String telephone = SecurityContextHolder.getContext().getAuthentication().getName();
-        return userRepository.findByTelephone(telephone)
-                .orElseThrow(() -> new RuntimeException("Utilisateur introuvable"));
+        return currentUserResolver.resolveCurrentUser()
+                .orElseThrow(() -> new RuntimeException("Utilisateur introuvable ou non authentifié"));
     }
 
     @GetMapping("/me")
@@ -62,7 +74,11 @@ public class ProfilController {
     public ResponseEntity<?> changerMotDePasse(@RequestBody ChangerMotDePasseRequest req) {
         User user = utilisateurConnecte();
 
-        if (!passwordEncoder.matches(req.ancienMotDePasse(), user.getMotDePasseHash())) {
+        if (user.getRole() == User.Role.ADMIN) {
+            return ResponseEntity.badRequest().body("Les administrateurs se connectent exclusivement par OTP/Google.");
+        }
+
+        if (user.getMotDePasseHash() != null && !passwordEncoder.matches(req.ancienMotDePasse(), user.getMotDePasseHash())) {
             return ResponseEntity.badRequest().body("Ancien mot de passe incorrect.");
         }
 
@@ -78,5 +94,23 @@ public class ProfilController {
         user.setPhotoUrl(cheminRelatif);
         userRepository.save(user);
         return ResponseEntity.ok(monProfil());
+    }
+
+    @GetMapping(value = "/photo/**")
+    public ResponseEntity<Resource> getPhotoProfil(HttpServletRequest request) {
+        String fullPath = (String) request.getAttribute(HandlerMapping.PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE);
+        String bestMatchPattern = (String) request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+        String cheminRelatif = new AntPathMatcher().extractPathWithinPattern(bestMatchPattern, fullPath);
+
+        try {
+            Path file = photoStorageService.charger(cheminRelatif);
+            Resource resource = new UrlResource(file.toUri());
+            String contentType = Files.probeContentType(file);
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType(contentType != null ? contentType : "image/jpeg"))
+                    .body(resource);
+        } catch (Exception e) {
+            return ResponseEntity.notFound().build();
+        }
     }
 }
