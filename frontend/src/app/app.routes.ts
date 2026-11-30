@@ -1,5 +1,6 @@
-﻿import { Routes } from '@angular/router';
+import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
+import { adminGuard } from './core/guards/admin.guard';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'accueil', pathMatch: 'full' },
@@ -15,20 +16,26 @@ export const routes: Routes = [
       import('./features/auth/login/login.component').then(m => m.LoginComponent)
   },
   {
-    path: 'forgot-password',
-    loadComponent: () =>
-      import('./features/auth/password/forgot-password.component').then(m => m.ForgotPasswordComponent)
-  },
-  {
     path: 'register',
     loadComponent: () =>
       import('./features/auth/register/register.component').then(m => m.RegisterComponent)
   },
   {
-    path: 'dashboard',
+    path: 'mon-espace',
     canActivate: [authGuard],
     loadComponent: () =>
       import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent)
+  },
+  {
+    path: 'dashboard',
+    redirectTo: 'mon-espace',
+    pathMatch: 'full'
+  },
+  {
+    path: 'admin',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./features/admin/admin-dashboard.component').then(m => m.AdminDashboardComponent)
   },
   {
     path: 'diagnostic',
@@ -48,17 +55,11 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/diagnostic/historique/historique.component').then(m => m.HistoriqueComponent)
   },
-  //{
-   // path: 'parametres',
-   // canActivate: [authGuard],
-    //loadComponent: () =>
-    //  import('./features/parametres/parametres.component').then(m => m.ParametresComponent)
-  //},
   {
-  path: 'parametres',
-  redirectTo: 'profil',
-  pathMatch: 'full'
-},
+    path: 'parametres',
+    redirectTo: 'profil',
+    pathMatch: 'full'
+  },
   {
     path: 'a-propos',
     loadComponent: () =>

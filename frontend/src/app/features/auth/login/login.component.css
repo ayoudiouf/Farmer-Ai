@@ -1,4 +1,4 @@
-﻿.auth-page {
+.auth-page {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -403,4 +403,79 @@
   .brand-subtitle {
     margin-bottom: 16px;
   }
+}
+
+.auth-desc {
+  color: #94a3b8;
+  font-size: 0.88rem;
+  margin-bottom: 20px;
+  line-height: 1.45;
+}
+
+.canal-selector {
+  margin-bottom: 16px;
+}
+
+.canal-label {
+  display: block;
+  font-size: 0.82rem;
+  color: #94a3b8;
+  margin-bottom: 8px;
+}
+
+.canal-buttons {
+  display: flex;
+  gap: 10px;
+}
+
+.btn-canal {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #cbd5e1;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-canal.actif {
+  background: rgba(74, 222, 128, 0.15);
+  border-color: #4ade80;
+  color: #4ade80;
+  font-weight: 600;
+}
+
+.code-input {
+  letter-spacing: 0.4em;
+  font-size: 1.3rem;
+  text-align: center;
+  font-weight: 700;
+}
+
+.succes-box {
+  background: rgba(74, 222, 128, 0.12);
+  border: 1px solid rgba(74, 222, 128, 0.3);
+  color: #4ade80;
+  font-size: 0.84rem;
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+
+.btn-link-retry {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 0.82rem;
+  margin-top: 14px;
+  cursor: pointer;
+  text-decoration: underline;
+  transition: color 0.2s ease;
+  padding: 4px;
+}
+
+.btn-link-retry:hover {
+  color: #4ade80;
 }

@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
@@ -9,6 +9,7 @@ export interface Diagnostic {
   maladieDetectee: string;
   indiceConfiance: number;
   recommandation: string;
+  photoEndpoint: string;
   dateAnalyse: string;
 }
 
@@ -18,15 +19,36 @@ export class DiagnosticService {
 
   constructor(private http: HttpClient) {}
 
-  analyserPhoto(photo: File, culture: string, userId: number): Observable<Diagnostic> {
+  analyserPhoto(photo: File, culture: string, guestDeviceId?: string): Observable<Diagnostic> {
     const formData = new FormData();
     formData.append('photo', photo);
     formData.append('culture', culture);
-    formData.append('userId', userId.toString());
-    return this.http.post<Diagnostic>(`${this.apiUrl}/analyser`, formData);
+
+    let headers = new HttpHeaders();
+    if (guestDeviceId) {
+      headers = headers.set('X-Guest-Device-Id', guestDeviceId);
+    }
+
+    return this.http.post<Diagnostic>(`${this.apiUrl}/analyser`, formData, { headers });
   }
 
-  historique(userId: number): Observable<Diagnostic[]> {
-    return this.http.get<Diagnostic[]>(`${this.apiUrl}/utilisateur/${userId}`);
+  mesDiagnostics(): Observable<Diagnostic[]> {
+    return this.http.get<Diagnostic[]>(`${this.apiUrl}/mes-diagnostics`);
+  }
+
+  mesDiagnosticsInvite(guestDeviceId: string): Observable<Diagnostic[]> {
+    const headers = new HttpHeaders().set('X-Guest-Device-Id', guestDeviceId);
+    return this.http.get<Diagnostic[]>(`${this.apiUrl}/mes-diagnostics/invite`, { headers });
+  }
+
+  getPhotoBlob(diagnosticId: number, guestDeviceId?: string): Observable<Blob> {
+    let headers = new HttpHeaders();
+    if (guestDeviceId) {
+      headers = headers.set('X-Guest-Device-Id', guestDeviceId);
+    }
+    return this.http.get(`${this.apiUrl}/${diagnosticId}/photo`, {
+      headers,
+      responseType: 'blob'
+    });
   }
 }

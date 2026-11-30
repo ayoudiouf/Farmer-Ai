@@ -14,7 +14,7 @@ export class PaymentService {
 
   constructor(private http: HttpClient) {}
 
-  abonner(userId: string, plan: string): Observable<LienPaiement> {
-    return this.http.post<LienPaiement>(`${this.apiUrl}/abonner`, { userId, plan });
+  abonner(plan: string): Observable<LienPaiement> {
+    return this.http.post<LienPaiement>(`${this.apiUrl}/abonner`, { plan });
   }
 }

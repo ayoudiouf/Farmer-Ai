@@ -17,15 +17,9 @@ export class SidebarComponent implements OnInit {
   nomUtilisateur = '';
   initialesUtilisateur = '';
 
-  menuItems = [
-    { label: 'Dashboard',                 icon: '🏠', route: '/dashboard' },
-    { label: 'Historique des diagnostics', icon: '📋', route: '/historique' },
-    { label: 'Paramètres', icon: '⚙️', route: '/profil' },
-    { label: 'À propos de nous',          icon: 'ℹ️', route: '/a-propos' },
-    { label: "Conditions d'utilisation",  icon: '📄', route: '/conditions' },
-  ];
+  menuItems: { label: string; icon: string; route: string }[] = [];
 
-  constructor(private authService: AuthService, private router: Router) {}
+  constructor(public authService: AuthService, private router: Router) {}
 
   ngOnInit(): void {
     const nomComplet = this.authService.getNomComplet() || 'Utilisateur';
@@ -36,6 +30,18 @@ export class SidebarComponent implements OnInit {
       .slice(0, 2)
       .map(m => m[0].toUpperCase())
       .join('');
+
+    this.menuItems = [
+      { label: 'Mon espace', icon: '🏠', route: '/mon-espace' },
+      { label: 'Historique des diagnostics', icon: '📋', route: '/historique' },
+      { label: 'Paramètres', icon: '⚙️', route: '/profil' },
+      { label: 'À propos de nous', icon: 'ℹ️', route: '/a-propos' },
+      { label: "Conditions d'utilisation", icon: '📄', route: '/conditions' }
+    ];
+
+    if (this.authService.isAdmin()) {
+      this.menuItems.splice(1, 0, { label: 'Administration', icon: '🛡️', route: '/admin' });
+    }
   }
 
   close(): void {
@@ -43,8 +49,9 @@ export class SidebarComponent implements OnInit {
   }
 
   logout(): void {
-    this.authService.logout(); // ou localStorage.clear() si pas de méthode logout
-    this.router.navigate(['/login']);
-    this.close();
+    this.authService.logout().subscribe(() => {
+      this.router.navigate(['/login']);
+      this.close();
+    });
   }
 }

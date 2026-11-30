@@ -1,16 +1,15 @@
-﻿import { Component, OnInit } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { DiagnosticService, Diagnostic } from '../../core/services/diagnostic.service';
 import { ConseilService, ReponseConseil } from '../../core/services/conseil.service';
 import { LangueService } from '../../core/services/langue.service';
 import { LangueSelectorComponent } from '../../shared/langue-selector/langue-selector.component';
 import { PaymentService } from '../../core/services/payment.service';
-import { AuthService } from '../../core/services/auth.service';
+import { AuthService, UserProfile } from '../../core/services/auth.service';
 import { VoiceService } from '../../core/services/voice.service';
 import { SidebarComponent } from '../../shared/sidebar/sidebar.component';
-
 
 @Component({
   selector: 'app-dashboard',
@@ -38,6 +37,11 @@ export class DashboardComponent implements OnInit {
   nomUtilisateur = '';
   prenomUtilisateur = '';
   initialesUtilisateur = '';
+  roleUtilisateur = 'AGRICULTEUR';
+
+  totalDiagnostics = 0;
+  culturesSuivies: string[] = [];
+  dateDernierDiagnostic: string | null = null;
 
   meteo = {
     temperature: 28,
@@ -45,53 +49,72 @@ export class DashboardComponent implements OnInit {
     humiditeSol: 45
   };
 
-private userId!: number;
+  constructor(
+    private diagnosticService: DiagnosticService,
+    private conseilService: ConseilService,
+    private paymentService: PaymentService,
+    public authService: AuthService,
+    private voiceService: VoiceService,
+    public langueService: LangueService,
+    private router: Router
+  ) {}
 
-constructor(
-  private diagnosticService: DiagnosticService,
-  private conseilService: ConseilService,
-  private paymentService: PaymentService,
-  private authService: AuthService,
-  private voiceService: VoiceService,
-  public langueService: LangueService
-) {}
-
-ngOnInit(): void {
-  this.chargerProfilUtilisateur();
-
-  const id = this.authService.getUserId();
-  if (!id) {
-    this.chargementHistorique = false;
-    return;
+  ngOnInit(): void {
+    this.chargerProfilUtilisateur();
+    this.chargerHistoriqueDiagnostics();
   }
-  this.userId = id;
-
-  this.diagnosticService.historique(this.userId).subscribe({
-    next: (data) => {
-      this.historique = data;
-      this.chargementHistorique = false;
-    },
-    error: () => (this.chargementHistorique = false)
-  });
-}
 
   private chargerProfilUtilisateur(): void {
-    const nomComplet = this.authService.getNomComplet();
+    this.authService.getProfile().subscribe({
+      next: (profile) => {
+        this.appliquerProfil(profile);
+      },
+      error: () => {
+        const cached = this.authService.getCurrentUser();
+        if (cached) {
+          this.appliquerProfil(cached);
+        }
+      }
+    });
+  }
 
-    if (nomComplet) {
-      this.nomUtilisateur = nomComplet;
-      this.prenomUtilisateur = nomComplet.split(' ')[0];
-      this.initialesUtilisateur = nomComplet
-        .split(' ')
-        .filter(mot => mot.length > 0)
-        .slice(0, 2)
-        .map(mot => mot[0].toUpperCase())
-        .join('');
-    } else {
-      this.nomUtilisateur = 'Utilisateur';
-      this.prenomUtilisateur = '';
-      this.initialesUtilisateur = '?';
-    }
+  private appliquerProfil(profile: UserProfile): void {
+    const nomComplet = profile.nomComplet || profile.telephone || 'Agriculteur';
+    this.nomUtilisateur = nomComplet;
+    this.prenomUtilisateur = nomComplet.split(' ')[0];
+    this.roleUtilisateur = profile.role || 'AGRICULTEUR';
+    this.initialesUtilisateur = nomComplet
+      .split(' ')
+      .filter(mot => mot.length > 0)
+      .slice(0, 2)
+      .map(mot => mot[0].toUpperCase())
+      .join('');
+  }
+
+  private chargerHistoriqueDiagnostics(): void {
+    this.chargementHistorique = true;
+    this.diagnosticService.mesDiagnostics().subscribe({
+      next: (data) => {
+        this.historique = data;
+        this.totalDiagnostics = data.length;
+
+        // Extraction des cultures uniques suivies
+        const cultures = new Set<string>();
+        data.forEach(d => {
+          if (d.cultureConcernee) cultures.add(d.cultureConcernee);
+        });
+        this.culturesSuivies = Array.from(cultures);
+
+        if (data.length > 0) {
+          this.dateDernierDiagnostic = data[0].dateAnalyse;
+        }
+
+        this.chargementHistorique = false;
+      },
+      error: () => {
+        this.chargementHistorique = false;
+      }
+    });
   }
 
   poserQuestion(): void {
@@ -109,28 +132,21 @@ ngOnInit(): void {
   appelerConseiller(): void {
     this.erreurAppel = null;
     this.appelConfirme = false;
-
-    const numero = this.authService.getTelephone();
-    if (!numero) {
-      this.erreurAppel = "Aucun numéro de téléphone associé à votre profil.";
-      return;
-    }
-
     this.chargementAppel = true;
-    this.voiceService.appeler(numero).subscribe({
+
+    this.voiceService.appeler().subscribe({
       next: () => {
         this.chargementAppel = false;
         this.appelConfirme = true;
       },
       error: () => {
         this.chargementAppel = false;
-        this.erreurAppel = "Impossible de lancer l'appel pour le moment.";
+        this.erreurAppel = "Impossible de lancer l'appel pour le moment. Vérifiez votre numéro de téléphone.";
       }
     });
   }
 
   paiementActif = false;
-  // ⚠️ passer à true une fois Stripe / PayDunya / etc. réellement intégré
 
   souscrireAbonnement(plan: string): void {
     this.erreurAbonnement = null;
@@ -141,7 +157,7 @@ ngOnInit(): void {
     }
 
     this.chargementAbonnement = true;
-    this.paymentService.abonner(this.userId.toString(), plan).subscribe({
+    this.paymentService.abonner(plan).subscribe({
       next: (res) => {
         window.location.href = res.url;
       },
@@ -150,5 +166,10 @@ ngOnInit(): void {
         this.erreurAbonnement = 'Le service de paiement est momentanément indisponible. Réessayez plus tard.';
       }
     });
+  }
+
+  deconnecter(): void {
+    this.authService.logout();
+    this.router.navigate(['/accueil']);
   }
 }

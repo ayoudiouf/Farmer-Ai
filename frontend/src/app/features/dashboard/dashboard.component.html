@@ -1,4 +1,4 @@
-﻿<div class="dashboard-container">
+<div class="dashboard-container">
 
   <!-- SIDEBAR -->
   <app-sidebar [isOpen]="sidebarOuverte" (fermer)="sidebarOuverte = false"></app-sidebar>
@@ -20,15 +20,48 @@
 
     <div class="header-right">
       <app-langue-selector></app-langue-selector>
+      <a *ngIf="roleUtilisateur === 'ADMIN'" routerLink="/admin" class="btn-badge-admin" title="Panneau d'administration">
+        🛡️ Admin
+      </a>
       <span class="user-name">{{ nomUtilisateur }}</span>
-      <a routerLink="/profil" class="avatar">{{ initialesUtilisateur }}</a>
+      <a routerLink="/profil" class="avatar" title="Mon profil">{{ initialesUtilisateur }}</a>
+      <button type="button" class="btn-logout" (click)="deconnecter()" title="Déconnexion">
+        🚪
+      </button>
     </div>
   </header>
 
   <main class="dashboard-content">
     <div class="greeting">
-      <h1>Bonjour, {{ prenomUtilisateur }}</h1>
-      <p>Prêt à optimiser vos récoltes aujourd'hui ?</p>
+      <h1>Mon espace — Bonjour, {{ prenomUtilisateur }}</h1>
+      <p>Retrouvez vos diagnostics, suivez vos parcelles et posez vos questions agronomiques.</p>
+    </div>
+
+    <!-- Synthèse personnelle -->
+    <div class="mon-espace-summary-grid">
+      <div class="card-summary">
+        <span class="summary-icon">📷</span>
+        <div class="summary-info">
+          <span class="summary-val">{{ totalDiagnostics }}</span>
+          <span class="summary-lbl">Diagnostics réalisés</span>
+        </div>
+      </div>
+
+      <div class="card-summary">
+        <span class="summary-icon">🌾</span>
+        <div class="summary-info">
+          <span class="summary-val">{{ culturesSuivies.length }}</span>
+          <span class="summary-lbl">Cultures : {{ culturesSuivies.length ? culturesSuivies.join(', ') : 'Aucune' }}</span>
+        </div>
+      </div>
+
+      <div class="card-summary">
+        <span class="summary-icon">📅</span>
+        <div class="summary-info">
+          <span class="summary-val">{{ (dateDernierDiagnostic | date:'dd/MM/yyyy') || 'Aucun' }}</span>
+          <span class="summary-lbl">Dernier diagnostic</span>
+        </div>
+      </div>
     </div>
 
     <section class="card conseils">

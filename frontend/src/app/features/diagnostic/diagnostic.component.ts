@@ -1,4 +1,4 @@
-﻿import { Component, ElementRef, ViewChild } from '@angular/core';
+import { Component, ElementRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DiagnosticService, Diagnostic } from '../../core/services/diagnostic.service';
@@ -92,7 +92,7 @@ analyser(): void {
   this.erreurAnalyse = null;
   this.resultat = null;
 
-  this.diagnosticService.analyserPhoto(this.photoSelectionnee, this.culture, 1).subscribe({
+  this.diagnosticService.analyserPhoto(this.photoSelectionnee, this.culture).subscribe({
     next: (res) => {
       this.chargement = false;
       this.resultat = res;

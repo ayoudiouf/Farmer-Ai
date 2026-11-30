@@ -1,4 +1,4 @@
-﻿<div class="auth-page">
+<div class="auth-page">
   <div class="auth-container">
     <div class="split-card">
       <!-- Panneau gauche (Sombre forêt) -->
@@ -7,11 +7,18 @@
           <app-langue-selector></app-langue-selector>
         </div>
 
-        <!-- VUE 1 : Formulaire de connexion -->
+        <!-- VUE 1 : Formulaire de connexion OTP -->
         <ng-container *ngIf="!vueEnSavoirPlus">
-          <h1 class="auth-title">Connexion</h1>
+          <h1 class="auth-title">Connexion sans mot de passe</h1>
+          <p class="auth-desc" *ngIf="etapeOtp === 'DEMANDE'">
+            Entrez votre numéro pour recevoir un code d'accès sécurisé par SMS ou WhatsApp.
+          </p>
+          <p class="auth-desc" *ngIf="etapeOtp === 'VERIFICATION'">
+            Saisissez le code à 6 chiffres envoyé au <strong>{{ telephone }}</strong>.
+          </p>
 
-          <form (ngSubmit)="onSubmit()" class="auth-form">
+          <!-- Étape 1 : Saisie téléphone et canal -->
+          <form *ngIf="etapeOtp === 'DEMANDE'" (ngSubmit)="envoyerCodeOtp()" class="auth-form">
             <div class="form-group">
               <label for="telephone" class="form-label">{{ langueService.t('telephone') }}</label>
               <input
@@ -19,44 +26,32 @@
                 id="telephone"
                 name="telephone"
                 [(ngModel)]="telephone"
-                placeholder="Numéro de téléphone ou Login"
+                placeholder="Ex: 77 123 45 67"
                 required
-                autocomplete="username"
+                autocomplete="tel"
                 class="input-field"
               />
             </div>
 
-            <div class="form-group">
-              <label for="motDePasse" class="form-label">{{ langueService.t('mot_de_passe') }}</label>
-              <div class="password-wrapper">
-                <input
-                  [type]="afficherMotDePasse ? 'text' : 'password'"
-                  id="motDePasse"
-                  name="motDePasse"
-                  [(ngModel)]="motDePasse"
-                  placeholder="Mot de passe"
-                  required
-                  autocomplete="current-password"
-                  class="input-field input-password"
-                />
+            <div class="canal-selector" *ngIf="whatsAppOtpActive">
+              <label class="canal-label">Recevoir par :</label>
+              <div class="canal-buttons">
                 <button
                   type="button"
-                  class="btn-toggle-eye"
-                  (click)="toggleAfficherMotDePasse()"
-                  [attr.aria-label]="afficherMotDePasse ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
+                  class="btn-canal"
+                  [class.actif]="canalChoisi === 'SMS'"
+                  (click)="canalChoisi = 'SMS'"
                 >
-                  <svg *ngIf="!afficherMotDePasse" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                    <circle cx="12" cy="12" r="3"></circle>
-                  </svg>
-                  <svg *ngIf="afficherMotDePasse" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-                    <line x1="1" y1="1" x2="23" y2="23"></line>
-                  </svg>
+                  💬 SMS
                 </button>
-              </div>
-              <div class="forgot-wrapper">
-                <a routerLink="/forgot-password" class="link-forgot">Mot de passe oublié ?</a>
+                <button
+                  type="button"
+                  class="btn-canal"
+                  [class.actif]="canalChoisi === 'WHATSAPP'"
+                  (click)="canalChoisi = 'WHATSAPP'"
+                >
+                  🟢 WhatsApp
+                </button>
               </div>
             </div>
 
@@ -64,8 +59,42 @@
               {{ erreur }}
             </div>
 
-            <button type="submit" class="btn-primary-green">
-              {{ langueService.t('se_connecter') }}
+            <button type="submit" class="btn-primary-green" [disabled]="chargement || !telephone.trim()">
+              {{ chargement ? 'Envoi en cours...' : 'Recevoir mon code' }}
+            </button>
+          </form>
+
+          <!-- Étape 2 : Vérification du code OTP -->
+          <form *ngIf="etapeOtp === 'VERIFICATION'" (ngSubmit)="verifierCodeOtp()" class="auth-form">
+            <div class="form-group">
+              <label for="codeOtp" class="form-label">Code de vérification (6 chiffres)</label>
+              <input
+                type="text"
+                id="codeOtp"
+                name="codeOtp"
+                [(ngModel)]="codeOtp"
+                placeholder="123456"
+                maxlength="6"
+                required
+                autocomplete="one-time-code"
+                class="input-field code-input"
+              />
+            </div>
+
+            <div class="erreur-box" *ngIf="erreur">
+              {{ erreur }}
+            </div>
+
+            <div class="succes-box" *ngIf="messageSucces">
+              {{ messageSucces }}
+            </div>
+
+            <button type="submit" class="btn-primary-green" [disabled]="chargement || codeOtp.length !== 6">
+              {{ chargement ? 'Vérification...' : 'Valider et continuer' }}
+            </button>
+
+            <button type="button" class="btn-link-retry" (click)="recommencerOtp()">
+              ← Changer de numéro ou renvoyer un code
             </button>
           </form>
         </ng-container>
@@ -125,7 +154,6 @@
         <p class="brand-subtitle">Agriculture & IA</p>
 
         <div class="brand-actions">
-          <!-- Si en vue normale : bouton En savoir plus, sinon bouton Se connecter -->
           <button
             type="button"
             *ngIf="!vueEnSavoirPlus"

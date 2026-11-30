@@ -23,10 +23,7 @@ export class HistoriqueComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    const userId = this.authService.getUserId();
-    if (!userId) { this.chargement = false; return; }
-
-    this.diagnosticService.historique(userId).subscribe({
+    this.diagnosticService.mesDiagnostics().subscribe({
       next: (data) => {
         this.diagnostics = data;
         this.chargement = false;

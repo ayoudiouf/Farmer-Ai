@@ -1,4 +1,4 @@
-﻿import { Component } from '@angular/core';
+import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -56,7 +56,11 @@ export class RegisterComponent {
       .subscribe({
         next: () => {
           this.langueService.changerLangue(this.langueChoisie);
-          this.router.navigate(['/dashboard']);
+          if (this.authService.isAdmin()) {
+            this.router.navigate(['/admin']);
+          } else {
+            this.router.navigate(['/mon-espace']);
+          }
         },
        error: (err) => {
   this.chargement = false;

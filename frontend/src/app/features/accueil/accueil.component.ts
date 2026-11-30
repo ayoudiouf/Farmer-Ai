@@ -1,6 +1,7 @@
 import { Component, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../../core/services/auth.service';
 import { LangueService } from '../../core/services/langue.service';
 import { LangueSelectorComponent } from '../../shared/langue-selector/langue-selector.component';
 
@@ -15,7 +16,10 @@ export class AccueilComponent {
   menuOuvert = false;
   menuConnexionOuvert = false;
 
-  constructor(public langueService: LangueService) {}
+  constructor(
+    public langueService: LangueService,
+    public authService: AuthService
+  ) {}
 
   basculerMenu(event: Event): void {
     event.stopPropagation();

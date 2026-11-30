@@ -13,7 +13,7 @@ export class VoiceService {
 
   constructor(private http: HttpClient) {}
 
-  appeler(numero: string): Observable<ReponseAppel> {
-    return this.http.post<ReponseAppel>(this.apiUrl, { numero });
+  appeler(numero?: string): Observable<ReponseAppel> {
+    return this.http.post<ReponseAppel>(this.apiUrl, {});
   }
 }

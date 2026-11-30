@@ -19,7 +19,18 @@
     <div class="navbar-droite">
       <app-langue-selector></app-langue-selector>
 
-      <div class="connexion-wrapper">
+      <!-- Si connecté : Mon espace ou Administration -->
+      <ng-container *ngIf="authService.isLoggedIn()">
+        <a *ngIf="authService.isAdmin()" routerLink="/admin" class="btn-connexion btn-mon-espace">
+          🛡️ Administration
+        </a>
+        <a *ngIf="!authService.isAdmin()" routerLink="/mon-espace" class="btn-connexion btn-mon-espace">
+          🌱 Mon espace
+        </a>
+      </ng-container>
+
+      <!-- Si non connecté : Menu déroulant Connexion / Inscription -->
+      <div class="connexion-wrapper" *ngIf="!authService.isLoggedIn()">
         <button type="button" class="btn-connexion" (click)="basculerMenuConnexion($event)" [attr.aria-expanded]="menuConnexionOuvert">
           {{ langueService.t('connexion') }}
           <span class="fleche" [class.haut]="menuConnexionOuvert">▾</span>

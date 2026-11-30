@@ -1,0 +1,601 @@
+<div class="admin-container">
+  <!-- Header principal -->
+  <header class="admin-header">
+    <div class="header-left">
+      <a routerLink="/mon-espace" class="brand-link">
+        <img src="/image/logo-farmerai.png" alt="FarmerAI" class="brand-logo" />
+        <span class="brand-name">FarmerAI</span>
+      </a>
+      <span class="badge-admin">Supervision 360°</span>
+    </div>
+
+    <div class="header-right">
+      <div class="live-status-pill" [class.paused]="!autoRefreshActive" title="État de la synchronisation temps réel">
+        <span class="live-dot" [class.pulsing]="autoRefreshActive"></span>
+        <span class="live-text">{{ autoRefreshActive ? 'EN DIRECT (' + refreshIntervalSeconds + 's)' : 'PAUSE' }}</span>
+      </div>
+
+      <a routerLink="/mon-espace" class="btn-nav">
+        🌱 Mon espace
+      </a>
+      <button type="button" class="btn-logout" (click)="deconnecter()" title="Se déconnecter">
+        🚪 Déconnexion
+      </button>
+    </div>
+  </header>
+
+  <main class="admin-main">
+    <!-- Barre de contrôle supérieure : Titre + Filtres + Actions temps réel -->
+    <div class="admin-title-row">
+      <div>
+        <h1 class="page-title">Tableau de bord & Trafic</h1>
+        <p class="page-subtitle">
+          Supervision globale du projet : transactions financières, trafic en direct et agriculteurs connectés.
+          <span *ngIf="derniereMiseAJour" class="last-sync">Dernière synchro : {{ derniereMiseAJour }}</span>
+        </p>
+      </div>
+
+      <div class="actions-group">
+        <!-- Bouton Actualiser Manuel -->
+        <button
+          type="button"
+          class="btn-action-refresh"
+          [class.spinning]="chargementDiscret"
+          (click)="actualiserMaintenant()"
+          title="Actualiser les données immédiatement">
+          🔄 {{ chargementDiscret ? 'Actualisation...' : 'Actualiser' }}
+        </button>
+
+        <!-- Toggle Auto-refresh -->
+        <button
+          type="button"
+          class="btn-toggle-refresh"
+          [class.active]="autoRefreshActive"
+          (click)="toggleAutoRefresh()"
+          [title]="autoRefreshActive ? 'Désactiver le rafraîchissement automatique' : 'Activer le rafraîchissement automatique'">
+          ⏱️ Auto : {{ autoRefreshActive ? 'ON' : 'OFF' }}
+        </button>
+
+        <!-- Filtre de Période (7, 30, 90 jours) -->
+        <div class="period-selector">
+          <button
+            type="button"
+            class="period-btn"
+            [class.active]="periode === 7"
+            (click)="changerPeriode(7)">
+            7j
+          </button>
+          <button
+            type="button"
+            class="period-btn"
+            [class.active]="periode === 30"
+            (click)="changerPeriode(30)">
+            30j
+          </button>
+          <button
+            type="button"
+            class="period-btn"
+            [class.active]="periode === 90"
+            (click)="changerPeriode(90)">
+            90j
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation par Onglets -->
+    <nav class="admin-tabs-nav" *ngIf="stats">
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="activeTab === 'vue-globale'"
+        (click)="changerOnglet('vue-globale')">
+        📊 Vue d'ensemble
+      </button>
+
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="activeTab === 'transactions'"
+        (click)="changerOnglet('transactions')">
+        💳 Transactions & Abonnements
+        <span class="tab-badge badge-gold" *ngIf="stats.finance">
+          {{ stats.finance.abonnementsActifs }} actifs
+        </span>
+      </button>
+
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="activeTab === 'direct'"
+        (click)="changerOnglet('direct')">
+        🟢 Trafic & Sessions en Direct
+        <span class="tab-badge badge-green" *ngIf="stats.kpis">
+          {{ stats.kpis.utilisateursEnLigne }} en ligne
+        </span>
+      </button>
+
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="activeTab === 'diagnostics'"
+        (click)="changerOnglet('diagnostics')">
+        🌾 Diagnostics & IA
+        <span class="tab-badge badge-blue" *ngIf="stats.kpis">
+          {{ stats.kpis.diagnosticsPhoto }}
+        </span>
+      </button>
+    </nav>
+
+    <!-- État Chargement Initial -->
+    <div *ngIf="chargement && !stats" class="state-container loading-state">
+      <div class="spinner"></div>
+      <p>Calcul et consolidation des flux en temps réel...</p>
+    </div>
+
+    <!-- État Erreur -->
+    <div *ngIf="!chargement && erreur" class="state-container error-state">
+      <span class="error-icon">⚠️</span>
+      <p class="error-msg">{{ erreur }}</p>
+      <button type="button" class="btn-retry" (click)="chargerStats(periode)">
+        Réessayer
+      </button>
+    </div>
+
+    <!-- Contenu Principal -->
+    <div *ngIf="stats" class="dashboard-body">
+
+      <!-- ========================================== -->
+      <!-- ONGLET 1 : VUE D'ENSEMBLE                  -->
+      <!-- ========================================== -->
+      <ng-container *ngIf="activeTab === 'vue-globale'">
+        <!-- Section Financière / PayDunya Highlights -->
+        <section class="finance-banner-grid" *ngIf="stats.finance">
+          <div class="finance-card">
+            <div class="finance-icon icon-gold">💰</div>
+            <div class="finance-content">
+              <span class="finance-label">Revenus totaux encaissés</span>
+              <span class="finance-value">{{ stats.finance.revenuTotalFcfa | number }} <small>FCFA</small></span>
+              <span class="finance-sub">Abonnements actifs PayDunya</span>
+            </div>
+          </div>
+
+          <div class="finance-card">
+            <div class="finance-icon icon-green">📈</div>
+            <div class="finance-content">
+              <span class="finance-label">Revenus sur la période</span>
+              <span class="finance-value">{{ stats.finance.revenuPeriodeFcfa | number }} <small>FCFA</small></span>
+              <span class="finance-sub">Sur les {{ stats.periodeJours }} derniers jours</span>
+            </div>
+          </div>
+
+          <div class="finance-card">
+            <div class="finance-icon icon-blue">📑</div>
+            <div class="finance-content">
+              <span class="finance-label">Abonnements actifs</span>
+              <span class="finance-value">{{ stats.finance.abonnementsActifs }} <small>/ {{ stats.finance.abonnementsTotal }}</small></span>
+              <span class="finance-sub">Producteurs souscrits</span>
+            </div>
+          </div>
+
+          <div class="finance-card">
+            <div class="finance-icon icon-emerald">🟢</div>
+            <div class="finance-content">
+              <span class="finance-label">Agriculteurs en ligne</span>
+              <span class="finance-value">{{ stats.kpis.utilisateursEnLigne }}</span>
+              <span class="finance-sub">Sessions actives en ce moment</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8 KPIs Opérationnels Grid -->
+        <section class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-icon icon-cyan">👁️</div>
+            <div class="kpi-content">
+              <span class="kpi-label">Visiteurs uniques</span>
+              <span class="kpi-value">{{ stats.kpis.visiteursUniques | number }}</span>
+              <span class="kpi-sub">Sur {{ stats.periodeJours }} jours</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-icon icon-orange">⚡</div>
+            <div class="kpi-content">
+              <span class="kpi-label">Visiteurs aujourd'hui</span>
+              <span class="kpi-value">{{ stats.kpis.visiteursJour | number }}</span>
+              <span class="kpi-sub">Dernières 24h</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-icon icon-blue">📄</div>
+            <div class="kpi-content">
+              <span class="kpi-label">Pages vues</span>
+              <span class="kpi-value">{{ stats.kpis.pagesVues | number }}</span>
+              <span class="kpi-sub">Sur {{ stats.periodeJours }} jours</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-icon icon-green">👥</div>
+            <div class="kpi-content">
+              <span class="kpi-label">Utilisateurs inscrits</span>
+              <span class="kpi-value">{{ stats.kpis.utilisateursInscritsTotal | number }}</span>
+              <span class="kpi-sub">Comptes certifiés</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-icon icon-lime">✨</div>
+            <div class="kpi-content">
+              <span class="kpi-label">Nouveaux inscrits</span>
+              <span class="kpi-value">{{ stats.kpis.nouveauxInscrits | number }}</span>
+              <span class="kpi-sub">Sur {{ stats.periodeJours }} jours</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-icon icon-emerald">📷</div>
+            <div class="kpi-content">
+              <span class="kpi-label">Diagnostics photo</span>
+              <span class="kpi-value">{{ stats.kpis.diagnosticsPhoto | number }}</span>
+              <span class="kpi-sub">Analyses CNN réalisées</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-icon icon-purple">💬</div>
+            <div class="kpi-content">
+              <span class="kpi-label">Questions posées</span>
+              <span class="kpi-value">{{ stats.kpis.questionsPosees | number }}</span>
+              <span class="kpi-sub">Chat & USSD</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-icon icon-amber">📞</div>
+            <div class="kpi-content">
+              <span class="kpi-label">Sessions USSD</span>
+              <span class="kpi-value">{{ stats.kpis.sessionsUssd | number }}</span>
+              <span class="kpi-sub">Accès sans Internet</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Graphique d'Évolution Quotidienne -->
+        <section class="section-card chart-section">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Évolution quotidienne de l'activité</h2>
+              <p class="section-subtitle">Tendance sur la période sélectionnée ({{ stats.periodeJours }} jours)</p>
+            </div>
+            <div class="chart-metric-selector">
+              <button
+                type="button"
+                class="metric-btn"
+                [class.active]="activeChartMetric === 'visiteurs'"
+                (click)="setChartMetric('visiteurs')">
+                Visiteurs
+              </button>
+              <button
+                type="button"
+                class="metric-btn"
+                [class.active]="activeChartMetric === 'pagesVues'"
+                (click)="setChartMetric('pagesVues')">
+                Pages vues
+              </button>
+              <button
+                type="button"
+                class="metric-btn"
+                [class.active]="activeChartMetric === 'inscriptions'"
+                (click)="setChartMetric('inscriptions')">
+                Inscriptions
+              </button>
+              <button
+                type="button"
+                class="metric-btn"
+                [class.active]="activeChartMetric === 'diagnostics'"
+                (click)="setChartMetric('diagnostics')">
+                Diagnostics
+              </button>
+            </div>
+          </div>
+
+          <div *ngIf="!stats.graphiquesParJour.length" class="empty-state">
+            Aucune donnée disponible pour cette période.
+          </div>
+
+          <div *ngIf="stats.graphiquesParJour.length" class="chart-container">
+            <div class="bars-wrapper">
+              <div
+                *ngFor="let item of stats.graphiquesParJour"
+                class="bar-column"
+                [title]="item.date + ' : ' + getDailyValue(item)">
+                <span class="bar-val" *ngIf="getDailyValue(item) > 0">{{ getDailyValue(item) }}</span>
+                <div class="bar-track">
+                  <div
+                    class="bar-fill"
+                    [style.height.%]="getBarHeightPercentage(item)">
+                  </div>
+                </div>
+                <span class="bar-label">{{ getShortDate(item.date) }}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Classements Top 4 -->
+        <section class="rankings-grid">
+          <!-- Top Pages -->
+          <div class="section-card ranking-card">
+            <h3 class="ranking-title">📄 Pages les plus consultées</h3>
+            <div *ngIf="!stats.classements.topPages.length" class="empty-state">
+              Aucune visite enregistrée.
+            </div>
+            <ul *ngIf="stats.classements.topPages.length" class="ranking-list">
+              <li *ngFor="let page of stats.classements.topPages; let i = index" class="ranking-item">
+                <span class="rank-index">#{{ i + 1 }}</span>
+                <span class="rank-key" [title]="page.cle">{{ page.cle }}</span>
+                <span class="rank-badge">{{ page.total }} vues</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Top Cultures -->
+          <div class="section-card ranking-card">
+            <h3 class="ranking-title">🌾 Cultures diagnostiquées</h3>
+            <div *ngIf="!stats.classements.topCultures.length" class="empty-state">
+              Aucun diagnostic enregistré.
+            </div>
+            <ul *ngIf="stats.classements.topCultures.length" class="ranking-list">
+              <li *ngFor="let item of stats.classements.topCultures; let i = index" class="ranking-item">
+                <span class="rank-index">#{{ i + 1 }}</span>
+                <span class="rank-key">{{ item.cle }}</span>
+                <span class="rank-badge">{{ item.total }} diag.</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Top Maladies -->
+          <div class="section-card ranking-card">
+            <h3 class="ranking-title">🦠 Maladies fréquentes</h3>
+            <div *ngIf="!stats.classements.topMaladies.length" class="empty-state">
+              Aucune maladie identifiée.
+            </div>
+            <ul *ngIf="stats.classements.topMaladies.length" class="ranking-list">
+              <li *ngFor="let item of stats.classements.topMaladies; let i = index" class="ranking-item">
+                <span class="rank-index">#{{ i + 1 }}</span>
+                <span class="rank-key">{{ item.cle }}</span>
+                <span class="rank-badge rank-badge-alert">{{ item.total }} cas</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Top Régions -->
+          <div class="section-card ranking-card">
+            <h3 class="ranking-title">📍 Régions actives</h3>
+            <div *ngIf="!stats.classements.topRegions.length" class="empty-state">
+              Aucune région renseignée.
+            </div>
+            <ul *ngIf="stats.classements.topRegions.length" class="ranking-list">
+              <li *ngFor="let item of stats.classements.topRegions; let i = index" class="ranking-item">
+                <span class="rank-index">#{{ i + 1 }}</span>
+                <span class="rank-key">{{ item.cle }}</span>
+                <span class="rank-badge">{{ item.total }} inscrits</span>
+              </li>
+            </ul>
+          </div>
+        </section>
+      </ng-container>
+
+      <!-- ========================================== -->
+      <!-- ONGLET 2 : TRANSACTIONS & PAIEMENTS        -->
+      <!-- ========================================== -->
+      <ng-container *ngIf="activeTab === 'transactions'">
+        <section class="section-card">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Journal des Transactions & Abonnements</h2>
+              <p class="section-subtitle">
+                Historique des souscriptions et paiements PayDunya encaissés pour FarmerAI
+              </p>
+            </div>
+
+            <!-- Filtres de recherche transactions -->
+            <div class="table-filters">
+              <div class="search-box">
+                <input
+                  type="text"
+                  [(ngModel)]="rechercheTransaction"
+                  placeholder="Rechercher par référence, nom, téléphone..."
+                  class="search-input"
+                />
+              </div>
+
+              <select [(ngModel)]="filtreStatutTransaction" class="status-select">
+                <option value="TOUS">Tous les statuts</option>
+                <option value="actif">Actif</option>
+                <option value="en_attente">En attente</option>
+                <option value="expire">Expiré</option>
+              </select>
+            </div>
+          </div>
+
+          <div *ngIf="!getTransactionsFiltrees().length" class="empty-state">
+            Aucune transaction correspondant aux critères.
+          </div>
+
+          <div *ngIf="getTransactionsFiltrees().length" class="table-responsive">
+            <table class="users-table">
+              <thead>
+                <tr>
+                  <th>Réf. Paiement</th>
+                  <th>Producteur</th>
+                  <th>Téléphone</th>
+                  <th>Formule / Plan</th>
+                  <th>Montant</th>
+                  <th>Statut</th>
+                  <th>Date de souscription</th>
+                  <th>Échéance</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let t of getTransactionsFiltrees()">
+                  <td class="code-font font-bold text-accent">{{ t.referencePaiement }}</td>
+                  <td class="font-bold">{{ t.utilisateurNom }}</td>
+                  <td class="code-font">{{ t.telephoneMasque || '—' }}</td>
+                  <td>
+                    <span class="plan-pill">{{ t.plan }}</span>
+                  </td>
+                  <td>
+                    <span class="montant-badge">{{ t.montantFcfa | number }} FCFA</span>
+                  </td>
+                  <td>
+                    <span
+                      class="status-pill"
+                      [class.status-actif]="t.statut === 'actif'"
+                      [class.status-pending]="t.statut === 'en_attente'"
+                      [class.status-expired]="t.statut === 'expire'">
+                      ● {{ t.statut | uppercase }}
+                    </span>
+                  </td>
+                  <td class="text-muted">{{ formatDateComplete(t.datePaiement) }}</td>
+                  <td class="text-muted">{{ formatDateComplete(t.dateFin) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </ng-container>
+
+      <!-- ========================================== -->
+      <!-- ONGLET 3 : EN DIRECT : TRAFIC & SESSIONS   -->
+      <!-- ========================================== -->
+      <ng-container *ngIf="activeTab === 'direct'">
+        <div class="live-grid">
+          <!-- Utilisateurs connectés / Sessions actives -->
+          <section class="section-card live-card">
+            <div class="section-header">
+              <div>
+                <h2 class="section-title">
+                  <span class="live-dot pulsing"></span>
+                  Utilisateurs connectés en ce moment ({{ stats.utilisateursConnectes.length }})
+                </h2>
+                <p class="section-subtitle">Sessions d'authentification valides avec Refresh Token actif</p>
+              </div>
+            </div>
+
+            <div *ngIf="!stats.utilisateursConnectes.length" class="empty-state">
+              Aucune session active en ce moment.
+            </div>
+
+            <div *ngIf="stats.utilisateursConnectes.length" class="table-responsive">
+              <table class="users-table">
+                <thead>
+                  <tr>
+                    <th>Statut</th>
+                    <th>Nom</th>
+                    <th>Téléphone masqué</th>
+                    <th>Rôle</th>
+                    <th>Connecté depuis</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let s of stats.utilisateursConnectes">
+                    <td>
+                      <span class="online-indicator">
+                        <span class="online-dot"></span> En ligne
+                      </span>
+                    </td>
+                    <td class="font-bold">{{ s.nomComplet }}</td>
+                    <td class="code-font">{{ s.telephoneMasque }}</td>
+                    <td>
+                      <span class="role-pill" [class.role-admin]="s.role === 'ADMIN'">
+                        {{ s.role }}
+                      </span>
+                    </td>
+                    <td class="text-muted">{{ formatDateComplete(s.derniereConnexion) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Flux de Trafic en Direct (Pages vues) -->
+          <section class="section-card live-card">
+            <div class="section-header">
+              <div>
+                <h2 class="section-title">
+                  ⚡ Flux de navigation en direct
+                </h2>
+                <p class="section-subtitle">25 dernières consultations de pages sur la plateforme</p>
+              </div>
+            </div>
+
+            <div *ngIf="!stats.fluxTraficEnDirect.length" class="empty-state">
+              Aucune visite récente enregistrée.
+            </div>
+
+            <div *ngIf="stats.fluxTraficEnDirect.length" class="traffic-stream-list">
+              <div *ngFor="let v of stats.fluxTraficEnDirect" class="traffic-stream-item">
+                <span class="traffic-path-pill">{{ v.path }}</span>
+                <span class="traffic-visitor code-font">Visiteur: {{ v.visitorIdMasque }}</span>
+                <span class="traffic-time">{{ formatHeure(v.dateVisite) }}</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </ng-container>
+
+      <!-- ========================================== -->
+      <!-- ONGLET 4 : ACTIVITÉ DIAGNOSTIQUE & IA      -->
+      <!-- ========================================== -->
+      <ng-container *ngIf="activeTab === 'diagnostics'">
+        <section class="section-card">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Activité Diagnostique Récente</h2>
+              <p class="section-subtitle">Dernières détections de maladies foliaires par le réseau neuronal (CNN)</p>
+            </div>
+          </div>
+
+          <div *ngIf="!stats.derniersDiagnostics.length" class="empty-state">
+            Aucun diagnostic récent enregistré.
+          </div>
+
+          <div *ngIf="stats.derniersDiagnostics.length" class="table-responsive">
+            <table class="users-table">
+              <thead>
+                <tr>
+                  <th>Culture</th>
+                  <th>Maladie détectée</th>
+                  <th>Précision IA</th>
+                  <th>Producteur</th>
+                  <th>Date & Heure</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let d of stats.derniersDiagnostics">
+                  <td class="font-bold text-accent">{{ d.culture }}</td>
+                  <td>
+                    <span class="disease-badge">{{ d.maladie }}</span>
+                  </td>
+                  <td>
+                    <div class="confidence-bar-wrapper">
+                      <div class="confidence-bar" [style.width.%]="d.certitude * 100"></div>
+                      <span class="confidence-text">{{ (d.certitude * 100) | number:'1.0-0' }}%</span>
+                    </div>
+                  </td>
+                  <td>{{ d.utilisateurNom }}</td>
+                  <td class="text-muted">{{ formatDateComplete(d.dateAnalyse) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </ng-container>
+
+    </div>
+  </main>
+</div>
