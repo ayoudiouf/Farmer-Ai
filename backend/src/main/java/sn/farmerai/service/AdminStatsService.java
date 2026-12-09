@@ -1,7 +1,9 @@
 package sn.farmerai.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
+import sn.farmerai.config.AdminCacheConfig;
 import org.springframework.transaction.annotation.Transactional;
 import sn.farmerai.dto.AdminStatsDto.*;
 import sn.farmerai.model.Diagnostic;
@@ -27,6 +29,12 @@ public class AdminStatsService {
     private final AbonnementRepository abonnementRepository;
     private final RefreshTokenRepository refreshTokenRepository;
 
+    /**
+     * Statistiques consolidées du dashboard. Mises en cache côté serveur
+     * (app.admin.stats-cache-ttl-secondes, 20 s par défaut) : le front rafraîchit toutes les 20 s
+     * et plusieurs administrateurs peuvent regarder en même temps.
+     */
+    @Cacheable(cacheNames = AdminCacheConfig.CACHE_STATS_ADMIN, key = "#periodeJours", sync = true)
     @Transactional(readOnly = true)
     public GlobalStatsResponse genererStatistiques(int periodeJours) {
         if (periodeJours != 7 && periodeJours != 30 && periodeJours != 90) {
@@ -84,21 +92,29 @@ public class AdminStatsService {
         long abonnementsTotal = abonnementRepository.count();
         FinancialStats finance = new FinancialStats(revenuTotal, revenuPeriode, abonnementsActifs, abonnementsTotal);
 
-        // 4. Dernières transactions PayDunya
-        Map<Long, User> userCache = new HashMap<>();
-        List<TransactionItem> dernieresTransactions = abonnementRepository.findTop25ByOrderByDateDebutDesc()
+        // 4. Dernières transactions PayDunya (utilisateurs chargés en une seule requête)
+        List<sn.farmerai.model.Abonnement> derniersAbonnements = abonnementRepository.findTop25ByOrderByDateDebutDesc();
+        Set<Long> idsUtilisateurs = new HashSet<>();
+        for (var a : derniersAbonnements) {
+            Long uid = parseIdUtilisateur(a.getUserId());
+            if (uid != null) idsUtilisateurs.add(uid);
+        }
+        Map<Long, User> userCache = idsUtilisateurs.isEmpty() ? Map.of()
+                : userRepository.findAllById(idsUtilisateurs).stream()
+                    .collect(Collectors.toMap(User::getId, u -> u, (u1, u2) -> u1));
+        List<TransactionItem> dernieresTransactions = derniersAbonnements
                 .stream()
                 .map(a -> {
                     String nom = "Utilisateur #" + a.getUserId();
                     String tel = "";
-                    try {
-                        Long uid = Long.parseLong(a.getUserId());
-                        User u = userCache.computeIfAbsent(uid, id -> userRepository.findById(id).orElse(null));
+                    {
+                        Long uid = parseIdUtilisateur(a.getUserId());
+                        User u = uid != null ? userCache.get(uid) : null;
                         if (u != null) {
                             nom = u.getNomComplet() != null ? u.getNomComplet() : "Agriculteur #" + u.getId();
                             tel = u.getTelephone() != null ? OtpCryptoService.masquerTelephone(u.getTelephone()) : "";
                         }
-                    } catch (Exception ignored) {}
+                    }
                     return new TransactionItem(
                             a.getId(),
                             a.getReferencePaiement() != null ? a.getReferencePaiement() : ("PAY-" + a.getId()),
@@ -180,30 +196,64 @@ public class AdminStatsService {
         );
     }
 
-    private List<DailyStatItem> construireSeriesParJour(int jours) {
+    /**
+     * Séries quotidiennes sur la période : 3 requêtes GROUP BY sur la date (trafic, inscriptions,
+     * diagnostics) au lieu de ~8 requêtes par jour. Les jours sans activité valent 0.
+     */
+    List<DailyStatItem> construireSeriesParJour(int jours) {
         LocalDate aujourdhui = LocalDate.now();
-        List<DailyStatItem> result = new ArrayList<>();
+        LocalDate premierJour = aujourdhui.minusDays(jours - 1L);
+        LocalDateTime debut = premierJour.atStartOfDay();
 
-        for (int i = jours - 1; i >= 0; i--) {
-            LocalDate date = aujourdhui.minusDays(i);
-            LocalDateTime start = date.atStartOfDay();
-            LocalDateTime end = date.plusDays(1).atStartOfDay();
+        Map<LocalDate, long[]> trafic = new HashMap<>();
+        for (Object[] ligne : pageViewRepository.traficParJour(debut)) {
+            trafic.put(versDate(ligne[0]), new long[]{versLong(ligne[1]), versLong(ligne[2])});
+        }
+        Map<LocalDate, Long> inscriptions = versCarte(userRepository.inscriptionsParJour(debut));
+        Map<LocalDate, Long> diagnostics = versCarte(diagnosticRepository.diagnosticsParJour(debut));
 
-            long visiteurs = pageViewRepository.countVisiteursUniquesDepuis(start) - pageViewRepository.countVisiteursUniquesDepuis(end);
-            long pages = pageViewRepository.countPagesVuesDepuis(start) - pageViewRepository.countPagesVuesDepuis(end);
-            long users = userRepository.countByDateCreationAfter(start) - userRepository.countByDateCreationAfter(end);
-            long diags = diagnosticRepository.countByDateAnalyseAfter(start) - diagnosticRepository.countByDateAnalyseAfter(end);
-
+        List<DailyStatItem> result = new ArrayList<>(jours);
+        for (LocalDate date = premierJour; !date.isAfter(aujourdhui); date = date.plusDays(1)) {
+            long[] t = trafic.getOrDefault(date, new long[]{0L, 0L});
             result.add(new DailyStatItem(
                     date,
-                    Math.max(0, visiteurs),
-                    Math.max(0, pages),
-                    Math.max(0, users),
-                    Math.max(0, diags)
+                    t[0],
+                    t[1],
+                    inscriptions.getOrDefault(date, 0L),
+                    diagnostics.getOrDefault(date, 0L)
             ));
         }
-
         return result;
+    }
+
+    private static Map<LocalDate, Long> versCarte(List<Object[]> lignes) {
+        Map<LocalDate, Long> carte = new HashMap<>();
+        if (lignes == null) return carte;
+        for (Object[] ligne : lignes) {
+            carte.put(versDate(ligne[0]), versLong(ligne[1]));
+        }
+        return carte;
+    }
+
+    static LocalDate versDate(Object valeur) {
+        if (valeur instanceof LocalDate d) return d;
+        if (valeur instanceof java.sql.Date d) return d.toLocalDate();
+        if (valeur instanceof java.sql.Timestamp t) return t.toLocalDateTime().toLocalDate();
+        if (valeur instanceof LocalDateTime dt) return dt.toLocalDate();
+        return LocalDate.parse(String.valueOf(valeur));
+    }
+
+    private static long versLong(Object valeur) {
+        return valeur instanceof Number n ? n.longValue() : 0L;
+    }
+
+    private static Long parseIdUtilisateur(String userId) {
+        if (userId == null) return null;
+        try {
+            return Long.parseLong(userId.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private List<RankingItem> mapperClassement(List<PageViewRepository.StatClassement> source) {

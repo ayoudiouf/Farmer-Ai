@@ -12,6 +12,7 @@ import sn.farmerai.model.UssdSession;
 import sn.farmerai.rag.RagConseilService;
 import sn.farmerai.repository.ChatLogRepository;
 import sn.farmerai.repository.UssdSessionRepository;
+import sn.farmerai.service.CurrentUserResolver;
 
 /**
  * Webhook USSD Africa's Talking (*123#).
@@ -26,6 +27,7 @@ public class UssdController {
     private final RagConseilService ragConseilService;
     private final UssdSessionRepository ussdSessionRepository;
     private final ChatLogRepository chatLogRepository;
+    private final CurrentUserResolver currentUserResolver;
 
     @Value("${app.ussd.webhook-secret:}")
     private String configuredSecret;
@@ -54,13 +56,16 @@ public class UssdController {
         }
 
         // 3. Déduplication de la session : comptabilisée une seule fois quel que soit le nombre d'étapes
-        // Zéro stockage de numéro de téléphone (respect absolu de la vie privée)
+        // Zéro stockage de numéro de téléphone (respect absolu de la vie privée) : seul l'identifiant
+        // du compte FarmerAI correspondant est rattaché, s'il existe.
+        Long userId = resoudreCompte(phoneNumber);
         if (sessionId != null && !sessionId.isBlank()) {
             try {
                 if (!ussdSessionRepository.existsBySessionId(sessionId)) {
                     ussdSessionRepository.save(UssdSession.builder()
                             .sessionId(sessionId)
                             .canal("USSD")
+                            .userId(userId)
                             .build());
                 }
             } catch (Exception ignored) {
@@ -90,7 +95,7 @@ public class UssdController {
 
             // Journalisation de la question par canal sans stocker le texte
             try {
-                chatLogRepository.save(ChatLog.builder().canal("USSD").langue("français").build());
+                chatLogRepository.save(ChatLog.builder().canal("USSD").langue("français").userId(userId).build());
             } catch (Exception ignored) {}
 
             String texteCourt = reponse.reponse().length() > 300
@@ -110,5 +115,13 @@ public class UssdController {
         }
 
         return ResponseEntity.ok("END Option invalide. Merci de recommencer.");
+    }
+
+    private Long resoudreCompte(String phoneNumber) {
+        try {
+            return currentUserResolver.findByIdentifier(phoneNumber).map(u -> u.getId()).orElse(null);
+        } catch (Exception e) {
+            return null;
+        }
     }
 }

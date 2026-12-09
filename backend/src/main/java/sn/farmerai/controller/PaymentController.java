@@ -88,6 +88,14 @@ public class PaymentController {
             return ResponseEntity.ok("ALREADY_ACTIVE");
         }
 
+        // Un abonnement passé à « expire » par la tâche planifiée a déjà été payé et consommé :
+        // un rejeu de la notification ne doit pas le réactiver gratuitement.
+        // (Un paiement « echoue » reste activable : PayDunya peut confirmer un paiement tardif.)
+        if ("expire".equalsIgnoreCase(abonnement.getStatut())) {
+            log.info("Notification PayDunya pour l'abonnement #{} déjà expiré. Traitement ignoré.", abonnement.getId());
+            return ResponseEntity.ok("ALREADY_EXPIRED");
+        }
+
         // 3. Le montant attendu provient de la base de données (enregistré à la création)
         int montantAttendu = abonnement.getMontant() != null
                 ? abonnement.getMontant()

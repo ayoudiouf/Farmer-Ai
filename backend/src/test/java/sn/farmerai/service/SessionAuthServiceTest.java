@@ -30,6 +30,9 @@ class SessionAuthServiceTest {
     @Mock
     private RefreshTokenRepository refreshTokenRepository;
 
+    @Mock
+    private sn.farmerai.repository.UserRepository userRepository;
+
     @InjectMocks
     private SessionAuthService sessionAuthService;
 
@@ -54,6 +57,9 @@ class SessionAuthServiceTest {
         assertEquals("Lax", session.refreshCookie().getSameSite());
         assertEquals("/api/auth", session.refreshCookie().getPath());
         verify(refreshTokenRepository).save(any(RefreshToken.class));
+        // V4 : la dernière connexion est enregistrée pour la vue admin
+        verify(userRepository).marquerConnexion(eq(1L), any(java.time.LocalDateTime.class));
+        assertNotNull(user.getDerniereConnexion());
     }
 
     @Test

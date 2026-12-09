@@ -1,0 +1,157 @@
+<div class="admin-container">
+  <header class="admin-header">
+    <div class="header-left">
+      <a routerLink="/admin" class="brand-link">
+        <img src="/image/logo-farmerai.png" alt="FarmerAI" class="brand-logo" />
+        <span class="brand-name">FarmerAI</span>
+      </a>
+      <span class="badge-admin">Supervision 360°</span>
+    </div>
+    <div class="header-right">
+      <a routerLink="/admin" class="btn-nav">📊 Tableau de bord</a>
+      <button type="button" class="btn-logout" (click)="deconnecter()" title="Se déconnecter">🚪 Déconnexion</button>
+    </div>
+  </header>
+
+  <main class="admin-main">
+    <a routerLink="/admin/utilisateurs" [queryParams]="retourParams" class="back-link">‹ Retour à la liste</a>
+
+    <!-- Chargement -->
+    <div *ngIf="chargement" class="state-container loading-state">
+      <div class="spinner"></div>
+      <p>Chargement de la fiche...</p>
+    </div>
+
+    <!-- Introuvable -->
+    <div *ngIf="!chargement && introuvable" class="state-container">
+      <span class="error-icon">🔍</span>
+      <p class="error-msg">Cet utilisateur n'existe pas ou a été supprimé.</p>
+      <a routerLink="/admin/utilisateurs" [queryParams]="retourParams" class="btn-retry">Retour à la liste</a>
+    </div>
+
+    <!-- Erreur -->
+    <div *ngIf="!chargement && erreur" class="state-container error-state">
+      <span class="error-icon">⚠️</span>
+      <p class="error-msg">{{ erreur }}</p>
+      <button type="button" class="btn-retry" (click)="charger()">Réessayer</button>
+    </div>
+
+    <ng-container *ngIf="!chargement && !erreur && !introuvable && fiche as f">
+      <div class="admin-title-row">
+        <div>
+          <h1 class="page-title">{{ f.profil.nomComplet }}</h1>
+          <p class="page-subtitle">
+            <span class="role-pill" [class.role-admin]="f.profil.role === 'ADMIN'">{{ libelleRole(f.profil.role) }}</span>
+            · Inscrit le {{ formatDate(f.profil.dateInscription, false) }}
+          </p>
+        </div>
+      </div>
+
+      <!-- Profil + abonnement courant -->
+      <div class="fiche-grid">
+        <section class="section-card">
+          <h2 class="section-title">Profil</h2>
+          <dl class="fiche-dl">
+            <div><dt>Téléphone</dt><dd class="code-font">{{ f.profil.telephoneMasque || '—' }}</dd></div>
+            <div><dt>E-mail</dt><dd>{{ f.profil.email || '—' }}</dd></div>
+            <div><dt>Type de compte</dt><dd>{{ f.profil.typeCompte }}</dd></div>
+            <div><dt>Région</dt><dd>{{ f.profil.region || 'Non renseignée' }}</dd></div>
+            <div><dt>Culture principale</dt><dd>{{ f.profil.culturePrincipale || 'Non renseignée' }}</dd></div>
+            <div><dt>Langue</dt><dd>{{ f.profil.langue || '—' }}</dd></div>
+            <div><dt>Date d'inscription</dt><dd>{{ formatDate(f.profil.dateInscription) }}</dd></div>
+            <div><dt>Dernière connexion</dt><dd>{{ f.profil.derniereConnexion ? formatDate(f.profil.derniereConnexion) : 'Jamais connecté depuis la mise à jour' }}</dd></div>
+          </dl>
+        </section>
+
+        <section class="section-card">
+          <h2 class="section-title">Abonnement courant</h2>
+          <div *ngIf="!f.abonnementCourant" class="empty-state">Aucun abonnement en cours.</div>
+          <dl *ngIf="f.abonnementCourant as a" class="fiche-dl">
+            <div><dt>Formule</dt><dd><span class="plan-pill">{{ a.plan || '—' }}</span></dd></div>
+            <div><dt>Statut</dt><dd><span class="status-pill" [ngClass]="classeStatut(a.statut)">● {{ libelleStatut(a.statut) }}</span></dd></div>
+            <div><dt>Montant</dt><dd><span class="montant-badge">{{ (a.montantFcfa ?? 0) | number }} FCFA</span></dd></div>
+            <div><dt>Début</dt><dd>{{ formatDate(a.dateDebut) }}</dd></div>
+            <div><dt>Échéance</dt><dd>{{ formatDate(a.dateFin) }}</dd></div>
+          </dl>
+          <div class="totaux">
+            <div><strong>{{ f.totaux.diagnostics }}</strong><span>diagnostics</span></div>
+            <div><strong>{{ f.totaux.questions }}</strong><span>questions</span></div>
+            <div><strong>{{ f.totaux.sessionsUssd }}</strong><span>sessions USSD</span></div>
+            <div><strong>{{ f.totaux.paiements }}</strong><span>paiements</span></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Historique des paiements PayDunya -->
+      <section class="section-card">
+        <h2 class="section-title">Historique des paiements PayDunya</h2>
+        <div *ngIf="!f.paiements.length" class="empty-state">Aucun paiement enregistré.</div>
+        <div *ngIf="f.paiements.length" class="table-responsive">
+          <table class="users-table">
+            <thead>
+              <tr><th>Référence</th><th>Formule</th><th>Montant</th><th>Statut</th><th>Date</th><th>Échéance</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let p of f.paiements">
+                <td class="code-font text-accent">{{ p.referencePaiement }}</td>
+                <td><span class="plan-pill">{{ p.plan || '—' }}</span></td>
+                <td><span class="montant-badge">{{ (p.montantFcfa ?? 0) | number }} FCFA</span></td>
+                <td><span class="status-pill" [ngClass]="classeStatut(p.statut)">● {{ libelleStatut(p.statut) }}</span></td>
+                <td class="text-muted">{{ formatDate(p.dateDebut) }}</td>
+                <td class="text-muted">{{ formatDate(p.dateFin) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Derniers diagnostics photo -->
+      <section class="section-card">
+        <h2 class="section-title">Derniers diagnostics photo</h2>
+        <div *ngIf="!f.derniersDiagnostics.length" class="empty-state">Aucun diagnostic photo.</div>
+        <div *ngIf="f.derniersDiagnostics.length" class="table-responsive">
+          <table class="users-table">
+            <thead><tr><th>Date</th><th>Culture</th><th>Résultat</th><th>Certitude</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let d of f.derniersDiagnostics">
+                <td class="text-muted">{{ formatDate(d.dateAnalyse) }}</td>
+                <td>{{ d.culture || 'Non précisée' }}</td>
+                <td><span class="disease-badge">{{ d.maladie || 'Saine' }}</span></td>
+                <td>{{ pourcentage(d.certitude) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="fiche-grid">
+        <!-- Questions au conseiller -->
+        <section class="section-card">
+          <h2 class="section-title">Questions au conseiller</h2>
+          <p class="section-subtitle">Le texte des questions n'est pas conservé : canal, langue et date uniquement.</p>
+          <div *ngIf="!f.dernieresQuestions.length" class="empty-state">Aucune question posée.</div>
+          <ul *ngIf="f.dernieresQuestions.length" class="activity-list">
+            <li *ngFor="let q of f.dernieresQuestions">
+              <span class="traffic-path-pill">{{ libelleCanal(q.canal) }}</span>
+              <span class="text-muted">{{ q.langue || '—' }}</span>
+              <span class="activity-date">{{ formatDate(q.dateQuestion) }}</span>
+            </li>
+          </ul>
+        </section>
+
+        <!-- Sessions USSD -->
+        <section class="section-card">
+          <h2 class="section-title">Sessions USSD</h2>
+          <p class="section-subtitle">Rattachées au compte à partir de cette mise à jour.</p>
+          <div *ngIf="!f.dernieresSessionsUssd.length" class="empty-state">Aucune session USSD.</div>
+          <ul *ngIf="f.dernieresSessionsUssd.length" class="activity-list">
+            <li *ngFor="let s of f.dernieresSessionsUssd">
+              <span class="traffic-path-pill">{{ s.canal }}</span>
+              <span class="activity-date">{{ formatDate(s.dateSession) }}</span>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </ng-container>
+  </main>
+</div>

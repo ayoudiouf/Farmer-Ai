@@ -171,4 +171,26 @@ class PaymentControllerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         verify(paymentService).verifierEtConfirmerPaiement("inv_custom_montant", 9900);
     }
+
+    @Test
+    @DisplayName("V4 : une notification rejouée pour un abonnement « expire » ne le réactive pas")
+    void webhook_ignoreAbonnementExpire() throws Exception {
+        Map<String, String> params = Map.of(
+                "data[token]", "inv_expire",
+                "data[hash]", calculateSha512(MASTER_KEY)
+        );
+        Abonnement abonnement = new Abonnement();
+        abonnement.setId(77L);
+        abonnement.setPlan("mensuel");
+        abonnement.setStatut("expire");
+        when(abonnementRepository.findByReferencePaiement("inv_expire")).thenReturn(Optional.of(abonnement));
+
+        ResponseEntity<String> response = paymentController.webhook(params, null);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEqualTo("ALREADY_EXPIRED");
+        assertThat(abonnement.getStatut()).isEqualTo("expire");
+        verifyNoInteractions(paymentService);
+        verify(abonnementRepository, never()).save(any());
+    }
 }

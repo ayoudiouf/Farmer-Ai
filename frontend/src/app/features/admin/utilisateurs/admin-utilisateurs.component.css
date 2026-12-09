@@ -1,0 +1,229 @@
+/* Complète admin-dashboard.component.css (même charte) : mobile d'abord. */
+
+.admin-tabs-nav a.tab-btn,
+.admin-tabs-nav span.tab-btn {
+  text-decoration: none;
+}
+
+.filters-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.65rem 0.9rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #0f2415;
+  cursor: pointer;
+}
+
+.filters-toggle .chevron {
+  margin-left: auto;
+  transition: transform 0.2s;
+}
+
+.filters-toggle .chevron.open {
+  transform: rotate(180deg);
+}
+
+.filters-panel {
+  display: none;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.9rem 0 0.25rem;
+}
+
+.filters-panel.open {
+  display: flex;
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.filter-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.filter-field .search-input,
+.filter-field .status-select {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 42px;
+}
+
+.btn-reset {
+  align-self: flex-start;
+  background: transparent;
+  border: 1px solid #cbd5e1;
+  color: #475569;
+  border-radius: 6px;
+  padding: 0.5rem 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-reset:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.list-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 1rem 0 0.5rem;
+  color: #64748b;
+  font-size: 0.85rem;
+}
+
+.inline-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.spinner.spinner-sm {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+  margin: 0;
+}
+
+/* Tableaux défilables horizontalement sur petit écran */
+.table-responsive {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.table-responsive.is-loading {
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+
+.users-table {
+  min-width: 720px;
+}
+
+.clickable-rows tbody tr {
+  cursor: pointer;
+}
+
+.clickable-rows tbody tr:hover,
+.clickable-rows tbody tr:focus {
+  background: #f0fdf4;
+  outline: none;
+}
+
+.cell-sub {
+  font-weight: 400;
+  font-size: 0.8rem;
+  color: #64748b;
+  margin-top: 0.15rem;
+}
+
+.status-failed {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.pagination .period-btn {
+  border: 1px solid #e2e8f0;
+}
+
+.pagination .period-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.page-info {
+  font-size: 0.85rem;
+  color: #475569;
+}
+
+/* Mobile : en-tête et marges compactes */
+@media (max-width: 640px) {
+  .admin-header {
+    padding: 0.75rem 1rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .header-right {
+    gap: 0.5rem;
+  }
+
+  .badge-admin {
+    display: none;
+  }
+
+  .admin-main {
+    padding: 1rem 0.75rem;
+  }
+
+  .page-title {
+    font-size: 1.35rem;
+  }
+
+  .section-card {
+    padding: 1rem;
+  }
+}
+
+/* Tablette et plus : filtres toujours visibles, sur une ligne */
+@media (min-width: 768px) {
+  .filters-toggle {
+    display: none;
+  }
+
+  .filters-panel,
+  .filters-panel.open {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    padding-top: 0;
+  }
+
+  .filter-search {
+    flex: 1 1 280px;
+  }
+
+  .filter-field:not(.filter-search) {
+    flex: 0 0 190px;
+  }
+
+  .btn-reset {
+    align-self: flex-end;
+    min-height: 42px;
+  }
+}
+
+/* Numéros masqués, montants et dates sur une seule ligne dans les tableaux défilables */
+.users-table td.code-font,
+.users-table .montant-badge,
+.users-table td.text-muted {
+  white-space: nowrap;
+}
+
+.admin-main > .section-card,
+.admin-main > ng-container > .section-card {
+  margin-bottom: 1.5rem;
+}

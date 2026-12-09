@@ -93,6 +93,13 @@
         📊 Vue d'ensemble
       </button>
 
+      <a routerLink="/admin/utilisateurs" class="tab-btn" style="text-decoration: none;">
+        👥 Utilisateurs
+        <span class="tab-badge badge-green" *ngIf="stats.kpis">
+          {{ stats.kpis.utilisateursInscritsTotal }}
+        </span>
+      </a>
+
       <button
         type="button"
         class="tab-btn"

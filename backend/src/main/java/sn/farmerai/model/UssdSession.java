@@ -27,6 +27,9 @@ public class UssdSession {
     @Column(nullable = false, length = 20)
     private String canal = "USSD";
 
+    @Column(name = "user_id")
+    private Long userId; // compte rattaché (V4), null pour un invité ou un numéro inconnu
+
     @Builder.Default
     @Column(nullable = false)
     private LocalDateTime dateSession = LocalDateTime.now();

@@ -46,6 +46,10 @@ app:
       max-essais-par-ip-jour: 15
   admin:
     telephones: ${ADMIN_TELEPHONES:770925112}
+    stats-cache-ttl-secondes: ${ADMIN_STATS_CACHE_TTL:20}
+  abonnements:
+    maintenance-intervalle-ms: ${ABONNEMENTS_MAINTENANCE_MS:900000} # toutes les 15 min
+    delai-echec-paiement-heures: 24
   ussd:
     webhook-secret: ${USSD_WEBHOOK_SECRET:}
   security:

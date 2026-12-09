@@ -55,4 +55,31 @@ class FlywayScriptsValidationTest {
             assertTrue(sql3.contains("CREATE TABLE IF NOT EXISTS chat_logs"));
         }
     }
+
+    @Test
+    @DisplayName("V4 : migration additive présente, script de rollback présent et symétrique")
+    void testMigrationV4EtRollbackPresents() throws Exception {
+        ClassPathResource v4 = new ClassPathResource("db/migration/V4__admin_utilisateurs_et_abonnements.sql");
+        ClassPathResource rb4 = new ClassPathResource("db/rollback/V4__rollback.sql");
+        assertTrue(v4.exists(), "V4 doit exister");
+        assertTrue(rb4.exists(), "Le rollback V4 doit exister");
+
+        String sql = new String(v4.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        String rollback = new String(rb4.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+
+        assertTrue(sql.contains("derniere_connexion"));
+        assertTrue(sql.contains("ALTER TABLE chat_logs ADD COLUMN IF NOT EXISTS user_id"));
+        assertTrue(sql.contains("ALTER TABLE ussd_sessions ADD COLUMN IF NOT EXISTS user_id"));
+        assertFalse(sql.toLowerCase().contains("drop "), "V4 ne doit rien supprimer");
+        assertFalse(sql.contains("telephone"), "V4 ne doit stocker aucun numéro de téléphone");
+
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("CREATE INDEX IF NOT EXISTS (\\w+)").matcher(sql);
+        int n = 0;
+        while (m.find()) {
+            n++;
+            assertTrue(rollback.contains("DROP INDEX IF EXISTS " + m.group(1)), "Rollback de l'index " + m.group(1));
+        }
+        assertTrue(n >= 5);
+        assertTrue(rollback.contains("DELETE FROM flyway_schema_history WHERE version = '4'"));
+    }
 }

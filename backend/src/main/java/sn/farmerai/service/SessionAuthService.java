@@ -37,6 +37,7 @@ public class SessionAuthService {
 
     private final JwtUtil jwtUtil;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final sn.farmerai.repository.UserRepository userRepository;
 
     @Value("${app.auth.refresh-token-expiration-ms:2592000000}") // 30 jours
     private long refreshExpirationMs;
@@ -70,6 +71,13 @@ public class SessionAuthService {
                 .build();
 
         refreshTokenRepository.save(refreshToken);
+
+        // Dernière connexion (vue admin) : mise à jour ciblée de la seule colonne derniere_connexion
+        if (user.getId() != null) {
+            LocalDateTime maintenant = LocalDateTime.now();
+            user.setDerniereConnexion(maintenant);
+            userRepository.marquerConnexion(user.getId(), maintenant);
+        }
 
         ResponseCookie cookie = creerCookieRefreshToken(rawRefreshToken, refreshExpirationMs / 1000);
         return new SessionResult(accessToken, cookie, user);

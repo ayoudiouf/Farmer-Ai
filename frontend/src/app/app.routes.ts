@@ -38,6 +38,18 @@ export const routes: Routes = [
       import('./features/admin/admin-dashboard.component').then(m => m.AdminDashboardComponent)
   },
   {
+    path: 'admin/utilisateurs',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./features/admin/utilisateurs/admin-utilisateurs.component').then(m => m.AdminUtilisateursComponent)
+  },
+  {
+    path: 'admin/utilisateurs/:id',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./features/admin/utilisateurs/admin-utilisateur-fiche.component').then(m => m.AdminUtilisateurFicheComponent)
+  },
+  {
     path: 'diagnostic',
     canActivate: [authGuard],
     loadComponent: () =>
