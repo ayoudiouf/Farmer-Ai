@@ -1,0 +1,87 @@
+# Production sur le VPS :
+#   docker compose -f docker-compose.prod.yml up -d --build
+# Les valeurs secrètes viennent du fichier .env (jamais commité). Modèle : deploy/.env.example
+name: farmerai
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-farmerai_db}
+      POSTGRES_USER: ${DB_USERNAME:-farmerai_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD manquant dans .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [farmerai]
+
+  cnn-service:
+    build: ./cnn-service
+    restart: unless-stopped
+    environment:
+      CNN_CHECKPOINT_PATH: /app/models/checkpoint.pt
+    volumes:
+      - cnn_models:/app/models
+      - cnn_dataset:/app/dataset_brut
+    networks: [farmerai]
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-farmerai_db}
+      CNN_SERVICE_URL: http://cnn-service:8000
+      # Seul Caddy (IP fixe ci-dessous) peut transmettre l'IP réelle du visiteur
+      TRUSTED_PROXIES: 172.28.0.10
+      COOKIE_SECURE: "true"
+      APP_BASE_URL: https://${FRONTEND_DOMAIN:?FRONTEND_DOMAIN manquant dans .env}
+      JAVA_TOOL_OPTIONS: -Xms256m -Xmx1536m
+    volumes:
+      - photos:/app/storage
+    depends_on:
+      db:
+        condition: service_healthy
+      cnn-service:
+        condition: service_started
+    networks: [farmerai]
+
+  # Caddy : sert le frontend Angular + HTTPS automatique + proxy vers l'API
+  caddy:
+    build: ./frontend
+    restart: unless-stopped
+    environment:
+      FRONTEND_DOMAIN: ${FRONTEND_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN:?API_DOMAIN manquant dans .env}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL manquant dans .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [backend]
+    networks:
+      farmerai:
+        ipv4_address: 172.28.0.10
+
+networks:
+  farmerai:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
+volumes:
+  pgdata:
+  photos:
+  cnn_models:
+  cnn_dataset:
+  caddy_data:
+  caddy_config:
