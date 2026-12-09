@@ -1,5 +1,7 @@
 # FarmerAI — Structure du projet
 
+[![CI](https://github.com/ayoudiouf/Farmer-Ai/actions/workflows/ci.yml/badge.svg)](https://github.com/ayoudiouf/Farmer-Ai/actions/workflows/ci.yml)
+
 Architecture sur le modèle SmartMifin : **Spring Boot** (backend) + **Angular** (frontend), JWT, PostgreSQL, Hibernate.
 
 ## Structure
@@ -9,14 +11,15 @@ farmerai/
 ├── backend/     # API Spring Boot
 │   └── src/main/java/sn/farmerai/
 │       ├── config/       # Sécurité, JWT
-│       ├── controller/   # Endpoints REST (auth, diagnostics)
-│       ├── model/        # Entités JPA (User, Diagnostic)
+│       ├── controller/   # Endpoints REST (auth, diagnostics, invité, admin, USSD…)
+│       ├── model/        # Entités JPA (User, Diagnostic, GuestUsage, PageView…)
+│       ├── rag/          # Conseils RAG + diagnostic Claude Vision
 │       ├── repository/   # Repositories Spring Data
 │       └── dto/          # Objets de transfert
 └── frontend/    # App Angular (standalone components)
     └── src/app/
         ├── core/         # Services, guards, intercepteurs
-        └── features/     # auth (login), diagnostic
+        └── features/     # accueil, auth, diagnostic, dashboard, admin, profil…
 ```
 
 ## Démarrage rapide
@@ -41,15 +44,19 @@ App disponible sur `http://localhost:4200`
 - Authentification JWT complète (register/login + `JwtAuthFilter` qui valide le token sur chaque requête protégée)
 - Entité `User` (avec langue locale, région, rôle)
 - Diagnostic photo **connecté au microservice CNN réel** (`cnn-service/`) + **stockage local durable des photos** (`PhotoStorageService`)
-- **Module RAG conseils agronomiques** : fiches INERA/FAO en JSON (`resources/fiches-agronomiques/`), recherche par mots-clés (`RetrievalService`), génération de réponse via l'API Claude (`RagConseilService`) — endpoint `/api/conseils/demander`
+- **Fallback Claude Vision** (`ClaudeVisionDiagnosticService`) : si le microservice CNN est indisponible, la photo est analysée par l'API Claude (vision), qui vérifie d'abord qu'il s'agit bien d'une plante (sinon erreur `PHOTO_INVALIDE`) puis renvoie culture, diagnostic, niveau de confiance et symptômes
+- **Mode invité** (`GuestController`, `GuestTrackingService`) : essai sans compte avec quota (3 essais au total dont 2 diagnostics photo par appareil, 15 essais max par IP et par jour, configurables dans `app.auth.guest`) ; les diagnostics faits en invité sont rattachés au compte à l'inscription
+- **Pages admin** (`/admin`, protégée par `adminGuard` et `/api/admin/stats`) : vue d'ensemble (activité quotidienne, pages consultées, cultures et maladies fréquentes, régions), transactions et abonnements, trafic et sessions en direct, activité diagnostique. Le rôle ADMIN est attribué aux numéros listés dans `ADMIN_TELEPHONES` après vérification OTP
+- **Module RAG conseils agronomiques** : 21 fiches INERA/FAO en JSON (`resources/fiches-agronomiques/`) couvrant mil, sorgho, arachide, niébé, maïs, riz, manioc, tomate, oignon, pastèque et le maraîchage (semis, fertilisation, maladies, variétés, irrigation, biopesticides), recherche par mots-clés (`RetrievalService`), génération de réponse via l'API Claude (`RagConseilService`) — endpoint `/api/conseils/demander`
 - **Canal USSD** (`UssdController`) : menu *123# via webhook Africa's Talking, branché sur le même moteur RAG
 - Dashboard Angular : historique des diagnostics + chat conseil agronomique
-- Intercepteur JWT côté Angular + guard de route
+- Intercepteur JWT côté Angular + guards de route (`authGuard`, `adminGuard`)
+- **Intégration continue** (`.github/workflows/ci.yml`) : `mvn test` sur le backend et build Angular du frontend à chaque push sur `main` et sur chaque pull request
 
 ## Ce qu'il reste à faire
 1. **Entraîner le modèle CNN** avec un vrai dataset (voir `cnn-service/README.md`) — seule étape bloquante pour des diagnostics fiables
-2. Enrichir les fiches agronomiques (actuellement 3 fiches d'exemple : mil, arachide, tomate — à étoffer avec le vrai corpus INERA/FAO)
-3. Définir `ANTHROPIC_API_KEY` en variable d'environnement (jamais en dur dans le code) pour activer le module conseils
+2. Continuer d'enrichir les fiches agronomiques (21 fiches aujourd'hui) avec le corpus INERA/FAO complet
+3. Définir `ANTHROPIC_API_KEY` en variable d'environnement (jamais en dur dans le code) pour activer le module conseils et le fallback Claude Vision
 4. Traduction wolof/diola/serere (mentionnée dans le pitch, pas encore branchée dans le RAG)
 5. Passer le stockage photo en S3 (ou équivalent) quand le volume grandit (An 2, 5000+ utilisateurs) — un seul fichier à modifier (`PhotoStorageService`)
 6. Intégration WhatsApp Business API (le canal USSD est prêt ; WhatsApp reste à faire sur le même modèle)
