@@ -1,0 +1,134 @@
+<div class="admin-container">
+  <header class="admin-header">
+    <div class="header-left">
+      <a routerLink="/admin" class="brand-link">
+        <img src="/image/logo-farmerai.png" alt="FarmerAI" class="brand-logo" />
+        <span class="brand-name">FarmerAI</span>
+      </a>
+      <span class="badge-admin">Supervision 360°</span>
+    </div>
+    <div class="header-right">
+      <a routerLink="/admin" class="btn-nav">📊 Tableau de bord</a>
+      <button type="button" class="btn-logout" (click)="deconnecter()" title="Se déconnecter">🚪 Déconnexion</button>
+    </div>
+  </header>
+
+  <main class="admin-main">
+    <div class="admin-title-row">
+      <div>
+        <h1 class="page-title">Utilisateurs & abonnements</h1>
+        <p class="page-subtitle">
+          Activité de chaque inscrit : profil, abonnement PayDunya, diagnostics, questions et sessions USSD.
+        </p>
+      </div>
+    </div>
+
+    <nav class="admin-tabs-nav">
+      <a routerLink="/admin" class="tab-btn">📊 Vue d'ensemble</a>
+      <span class="tab-btn active">👥 Utilisateurs
+        <span class="tab-badge badge-green" *ngIf="resultat">{{ resultat.totalElements }}</span>
+      </span>
+    </nav>
+
+    <section class="section-card">
+      <!-- Filtres repliables (repliés par défaut sur mobile) -->
+      <button type="button" class="filters-toggle" (click)="filtresOuverts = !filtresOuverts"
+              [attr.aria-expanded]="filtresOuverts" aria-controls="filtres-utilisateurs">
+        🔎 Recherche & filtres
+        <span class="tab-badge badge-gold" *ngIf="nombreFiltresActifs">{{ nombreFiltresActifs }}</span>
+        <span class="chevron" [class.open]="filtresOuverts">▾</span>
+      </button>
+
+      <div id="filtres-utilisateurs" class="filters-panel" [class.open]="filtresOuverts">
+        <label class="filter-field filter-search">
+          <span class="filter-label">Rechercher</span>
+          <input type="search" class="search-input" [ngModel]="recherche" (ngModelChange)="onRecherche($event)"
+                 placeholder="Nom, région, e-mail ou chiffres du téléphone" autocomplete="off" />
+        </label>
+        <label class="filter-field">
+          <span class="filter-label">Rôle</span>
+          <select class="status-select" [(ngModel)]="role" (ngModelChange)="onFiltre()">
+            <option value="">Tous les rôles</option>
+            <option value="AGRICULTEUR">Agriculteur</option>
+            <option value="COOPERATIVE">Coopérative</option>
+            <option value="ADMIN">Administrateur</option>
+          </select>
+        </label>
+        <label class="filter-field">
+          <span class="filter-label">Abonnement</span>
+          <select class="status-select" [(ngModel)]="abonne" (ngModelChange)="onFiltre()">
+            <option value="">Tous</option>
+            <option value="true">Abonnés</option>
+            <option value="false">Non abonnés</option>
+          </select>
+        </label>
+        <button type="button" class="btn-reset" (click)="reinitialiser()" [disabled]="!nombreFiltresActifs">
+          Réinitialiser
+        </button>
+      </div>
+
+      <!-- Chargement -->
+      <div *ngIf="chargement && !resultat" class="state-container loading-state">
+        <div class="spinner"></div>
+        <p>Chargement des utilisateurs...</p>
+      </div>
+
+      <!-- Erreur -->
+      <div *ngIf="!chargement && erreur" class="state-container error-state">
+        <span class="error-icon">⚠️</span>
+        <p class="error-msg">{{ erreur }}</p>
+        <button type="button" class="btn-retry" (click)="charger()">Réessayer</button>
+      </div>
+
+      <ng-container *ngIf="resultat && !erreur">
+        <div class="list-meta">
+          <span>{{ resultat.totalElements }} utilisateur{{ resultat.totalElements > 1 ? 's' : '' }}</span>
+          <span *ngIf="chargement" class="inline-loading"><span class="spinner spinner-sm"></span> Mise à jour…</span>
+        </div>
+
+        <!-- Vide -->
+        <div *ngIf="!resultat.contenu.length" class="empty-state">
+          {{ nombreFiltresActifs ? 'Aucun utilisateur ne correspond à ces critères.' : 'Aucun utilisateur inscrit pour le moment.' }}
+        </div>
+
+        <div *ngIf="resultat.contenu.length" class="table-responsive" [class.is-loading]="chargement">
+          <table class="users-table clickable-rows">
+            <thead>
+              <tr>
+                <th>Nom</th>
+                <th>Téléphone</th>
+                <th>Région</th>
+                <th>Rôle</th>
+                <th>Abonnement</th>
+                <th>Inscription</th>
+                <th>Dernière connexion</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let u of resultat.contenu" (click)="ouvrirFiche(u)" (keydown.enter)="ouvrirFiche(u)"
+                  tabindex="0" [attr.aria-label]="'Ouvrir la fiche de ' + u.nomComplet">
+                <td class="font-bold">{{ u.nomComplet }}<div class="cell-sub" *ngIf="u.culturePrincipale">🌾 {{ u.culturePrincipale }}</div></td>
+                <td class="code-font">{{ u.telephoneMasque || (u.email ? 'Compte e-mail' : '—') }}</td>
+                <td>{{ u.region || '—' }}</td>
+                <td><span class="role-pill" [class.role-admin]="u.role === 'ADMIN'">{{ libelleRole(u.role) }}</span></td>
+                <td>
+                  <span *ngIf="u.abonne" class="status-pill status-actif">● {{ u.planActif || 'Abonné' }}</span>
+                  <span *ngIf="!u.abonne" class="text-muted">Non abonné</span>
+                </td>
+                <td class="text-muted">{{ formatDate(u.dateInscription, false) }}</td>
+                <td class="text-muted">{{ formatDate(u.derniereConnexion) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination" *ngIf="resultat.totalPages > 1">
+          <button type="button" class="period-btn" (click)="allerPage(page - 1)" [disabled]="page === 0 || chargement">‹ Précédent</button>
+          <span class="page-info">Page {{ page + 1 }} sur {{ resultat.totalPages }}</span>
+          <button type="button" class="period-btn" (click)="allerPage(page + 1)"
+                  [disabled]="page + 1 >= resultat.totalPages || chargement">Suivant ›</button>
+        </div>
+      </ng-container>
+    </section>
+  </main>
+</div>
