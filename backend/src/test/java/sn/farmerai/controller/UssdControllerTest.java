@@ -26,6 +26,7 @@ class UssdControllerTest {
     @Mock private RagConseilService ragConseilService;
     @Mock private UssdSessionRepository ussdSessionRepository;
     @Mock private ChatLogRepository chatLogRepository;
+    @Mock private sn.farmerai.service.CurrentUserResolver currentUserResolver;
 
     @InjectMocks
     private UssdController ussdController;
@@ -90,5 +91,27 @@ class UssdControllerTest {
         verify(ussdSessionRepository, times(1)).save(any());
         // Et le chatLog pour le canal USSD a été enregistré
         verify(chatLogRepository, times(1)).save(any());
+    }
+
+    @Test
+    @DisplayName("V4 : la session USSD et la question sont rattachées au compte du numéro, sans stocker le numéro")
+    void appelUssd_rattacheLaSessionAuCompte() {
+        sn.farmerai.model.User compte = sn.farmerai.model.User.builder().id(42L).telephone("771234567").build();
+        when(currentUserResolver.findByIdentifier("+221771234567")).thenReturn(java.util.Optional.of(compte));
+        when(ussdSessionRepository.existsBySessionId("sess-v4")).thenReturn(false);
+        when(ragConseilService.repondre(anyString(), anyString()))
+                .thenReturn(new RagConseilService.ReponseConseil("Semis en juin", List.of()));
+
+        ussdController.callback("sess-v4", "+221771234567", "1*mil", validSecret, null);
+
+        org.mockito.ArgumentCaptor<sn.farmerai.model.UssdSession> session =
+                org.mockito.ArgumentCaptor.forClass(sn.farmerai.model.UssdSession.class);
+        verify(ussdSessionRepository).save(session.capture());
+        assertThat(session.getValue().getUserId()).isEqualTo(42L);
+
+        org.mockito.ArgumentCaptor<sn.farmerai.model.ChatLog> log =
+                org.mockito.ArgumentCaptor.forClass(sn.farmerai.model.ChatLog.class);
+        verify(chatLogRepository).save(log.capture());
+        assertThat(log.getValue().getUserId()).isEqualTo(42L);
     }
 }

@@ -23,6 +23,7 @@ public class ConseilController {
     private final GuestTrackingService guestTrackingService;
     private final sn.farmerai.config.ClientIpResolver clientIpResolver;
     private final sn.farmerai.repository.ChatLogRepository chatLogRepository;
+    private final sn.farmerai.service.CurrentUserResolver currentUserResolver;
 
     public record DemandeConseil(
             @NotBlank String question,
@@ -54,7 +55,10 @@ public class ConseilController {
 
         // Journalisation de la question pour les statistiques admin (canal uniquement, respect de la vie privée)
         try {
-            chatLogRepository.save(sn.farmerai.model.ChatLog.builder().canal("WEB").langue(langue).build());
+            Long userId = currentUserResolver.resolveUser(userDetails)
+                    .map(sn.farmerai.model.User::getId)
+                    .orElse(null);
+            chatLogRepository.save(sn.farmerai.model.ChatLog.builder().canal("WEB").langue(langue).userId(userId).build());
         } catch (Exception ignored) {}
 
         // Si invité, incrémente la consommation de quota

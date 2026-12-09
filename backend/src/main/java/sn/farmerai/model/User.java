@@ -48,6 +48,8 @@ public class User {
     @Builder.Default
     private LocalDateTime dateCreation = LocalDateTime.now();
 
+    private LocalDateTime derniereConnexion; // mise à jour à l'ouverture et au rafraîchissement de session (V4)
+
     public enum LangueLocale { FRANCAIS, WOLOF, DIOLA, SERERE }
     public enum Role { AGRICULTEUR, COOPERATIVE, ADMIN }
 }

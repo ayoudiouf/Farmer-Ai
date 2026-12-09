@@ -21,6 +21,11 @@ public interface PageViewRepository extends JpaRepository<PageView, Long> {
 
     List<PageView> findTop25ByOrderByCreatedAtDesc();
 
+    /** Trafic par jour : [jour (date), visiteurs uniques du jour, pages vues]. Une seule requête pour toute la période. */
+    @Query(value = "SELECT CAST(created_at AS DATE) AS jour, COUNT(DISTINCT visitor_id) AS visiteurs, COUNT(*) AS pages "
+            + "FROM page_views WHERE created_at >= :debut GROUP BY CAST(created_at AS DATE)", nativeQuery = true)
+    List<Object[]> traficParJour(@Param("debut") LocalDateTime debut);
+
     public interface StatClassement {
         String getCle();
         Long getTotal();

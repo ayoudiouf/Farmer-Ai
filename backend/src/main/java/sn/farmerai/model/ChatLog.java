@@ -26,6 +26,9 @@ public class ChatLog {
     @Column(length = 30)
     private String langue;
 
+    @Column(name = "user_id")
+    private Long userId; // compte rattaché (V4), null pour un invité ou un numéro inconnu
+
     @Builder.Default
     @Column(nullable = false)
     private LocalDateTime dateQuestion = LocalDateTime.now();

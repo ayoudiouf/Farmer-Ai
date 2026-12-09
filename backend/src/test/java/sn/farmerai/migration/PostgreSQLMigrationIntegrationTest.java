@@ -70,7 +70,7 @@ class PostgreSQLMigrationIntegrationTest {
 
         var result = flyway.migrate();
         assertTrue(result.success, "La migration Flyway doit réussir");
-        assertEquals("3", flyway.info().current().getVersion().getVersion(), "La version finale Flyway doit être 3");
+        assertEquals("4", flyway.info().current().getVersion().getVersion(), "La version finale Flyway doit être 4");
 
         // Vérification de la structure
         Set<String> tables = getTableNames(ds);
@@ -101,6 +101,7 @@ class PostgreSQLMigrationIntegrationTest {
         Flyway flyway = Flyway.configure()
                 .dataSource(ds)
                 .locations("classpath:db/migration")
+                .target("3") // le rollback V3 suppose que V4 n'est pas appliquée (voir test 4 pour V4)
                 .baselineOnMigrate(true)
                 .baselineVersion("0")
                 .load();
@@ -129,6 +130,7 @@ class PostgreSQLMigrationIntegrationTest {
         flyway = Flyway.configure()
                 .dataSource(ds)
                 .locations("classpath:db/migration")
+                .target("3")
                 .load();
 
         var reapplyResult = flyway.migrate();
@@ -179,8 +181,8 @@ class PostgreSQLMigrationIntegrationTest {
                 .load();
 
         var result = flywayV3.migrate();
-        assertTrue(result.success, "Migration V3 sur sauvegarde de production réussie");
-        assertEquals("3", flywayV3.info().current().getVersion().getVersion());
+        assertTrue(result.success, "Migration V3 + V4 sur sauvegarde de production réussie");
+        assertEquals("4", flywayV3.info().current().getVersion().getVersion());
 
         // 4. Vérification de l'intégrité absolue des données : zéro perte
         Integer userCount = jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE id = 10 AND telephone = '771234567';", Integer.class);
@@ -194,6 +196,65 @@ class PostgreSQLMigrationIntegrationTest {
 
         // Vérification que la nouvelle colonne V3 'montant' est présente
         assertDoesNotThrow(() -> jdbc.execute("UPDATE abonnements SET montant = 15000 WHERE id = 1;"));
+    }
+
+    @Test
+    @DisplayName("4. V4 : colonnes et index ajoutés, remplissage de derniere_connexion, rollback V4 puis ré-application")
+    void testMigrationV4EtRollback() throws Exception {
+        if (!isPostgreSqlAvailable()) return;
+
+        DataSource ds = createDataSource(DB_CLEAN);
+        JdbcTemplate jdbc = new JdbcTemplate(ds);
+
+        Flyway.configure().dataSource(ds).cleanDisabled(false).load().clean();
+
+        // État de production V3 avec une session ouverte
+        Flyway flywayV3 = Flyway.configure().dataSource(ds).locations("classpath:db/migration")
+                .target("3").baselineOnMigrate(true).baselineVersion("0").load();
+        flywayV3.migrate();
+        jdbc.execute("INSERT INTO users (id, telephone, nom_complet, role) VALUES (20, '770001122', 'Fatou Sarr', 'AGRICULTEUR');");
+        jdbc.execute("INSERT INTO refresh_tokens (user_id, token_hash, date_expiration, date_creation) "
+                + "VALUES (20, 'h1', NOW() + INTERVAL '1 day', TIMESTAMP '2026-12-01 08:00:00'), "
+                + "(20, 'h2', NOW() + INTERVAL '1 day', TIMESTAMP '2026-12-05 09:30:00');");
+        jdbc.execute("INSERT INTO chat_logs (canal, langue) VALUES ('WEB', 'français');");
+
+        // Application de V4
+        Flyway flyway = Flyway.configure().dataSource(ds).locations("classpath:db/migration").load();
+        assertTrue(flyway.migrate().success);
+        assertEquals("4", flyway.info().current().getVersion().getVersion());
+
+        assertEquals("2026-12-05 09:30:00.0",
+                String.valueOf(jdbc.queryForObject("SELECT derniere_connexion FROM users WHERE id = 20", java.sql.Timestamp.class)),
+                "derniere_connexion reprend la session la plus récente");
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM chat_logs WHERE user_id IS NULL", Integer.class),
+                "les questions existantes restent anonymes");
+        assertTrue(columnExists(ds, "ussd_sessions", "user_id"));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM pg_indexes WHERE indexname = 'idx_abonnements_statut_date_fin'", Integer.class));
+
+        // Rollback V4
+        InputStream stream = getClass().getResourceAsStream("/db/rollback/V4__rollback.sql");
+        assertNotNull(stream, "Le fichier /db/rollback/V4__rollback.sql doit exister");
+        jdbc.execute(new String(stream.readAllBytes(), StandardCharsets.UTF_8));
+
+        assertEquals("3", flyway.info().current().getVersion().getVersion(), "Après rollback V4, la version doit être 3");
+        assertFalse(columnExists(ds, "users", "derniere_connexion"));
+        assertFalse(columnExists(ds, "chat_logs", "user_id"));
+        assertFalse(columnExists(ds, "ussd_sessions", "user_id"));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM pg_indexes WHERE indexname LIKE 'idx_abonnements_%'", Integer.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE id = 20", Integer.class), "Aucune perte de données");
+
+        // Ré-application
+        flyway = Flyway.configure().dataSource(ds).locations("classpath:db/migration").load();
+        assertTrue(flyway.migrate().success, "La ré-application de V4 doit réussir");
+        assertEquals("4", flyway.info().current().getVersion().getVersion());
+        assertTrue(columnExists(ds, "users", "derniere_connexion"));
+    }
+
+    private boolean columnExists(DataSource ds, String table, String column) {
+        Integer n = new JdbcTemplate(ds).queryForObject(
+                "SELECT COUNT(*) FROM information_schema.columns WHERE table_name = ? AND column_name = ?",
+                Integer.class, table, column);
+        return n != null && n > 0;
     }
 
     private Set<String> getTableNames(DataSource ds) throws Exception {
