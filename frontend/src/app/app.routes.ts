@@ -71,5 +71,18 @@ export const routes: Routes = [
       import('./features/conditions/conditions.component').then(m => m.ConditionsComponent)
   },
 
+  {
+    path: 'abonnement/succes',
+    data: { statut: 'succes' },
+    loadComponent: () =>
+      import('./features/abonnement/retour-paiement.component').then(m => m.RetourPaiementComponent)
+  },
+  {
+    path: 'abonnement/annule',
+    data: { statut: 'annule' },
+    loadComponent: () =>
+      import('./features/abonnement/retour-paiement.component').then(m => m.RetourPaiementComponent)
+  },
+
   { path: '**', redirectTo: 'accueil' }
 ];

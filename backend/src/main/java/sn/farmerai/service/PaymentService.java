@@ -72,6 +72,12 @@ public class PaymentService {
         @SuppressWarnings("unchecked")
         Map<String, Object> response = restTemplate.postForObject(urlAppel, requestEntity, Map.class);
 
+        // PayDunya renvoie response_code "00" en cas de succès ; sinon response_text contient le message d'erreur
+        if (response == null || !"00".equals(String.valueOf(response.get("response_code")))) {
+            log.error("Création de facture PayDunya refusée : {}", response);
+            throw new IllegalStateException("PayDunya a refusé la création de la facture");
+        }
+
         String checkoutUrl = (String) response.get("response_text");
         String invoiceToken = (String) response.get("token");
 
