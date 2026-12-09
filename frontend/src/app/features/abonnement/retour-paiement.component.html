@@ -1,0 +1,20 @@
+<div class="retour-container">
+  <div class="carte" *ngIf="succes; else annule">
+    <div class="icone">✅</div>
+    <h1>Merci pour votre paiement !</h1>
+    <p>
+      Votre paiement a bien été pris en compte. Votre abonnement FarmerAI sera activé
+      dès que PayDunya aura confirmé la transaction (généralement en quelques instants).
+    </p>
+    <a routerLink="/mon-espace" class="btn-fill">Retour à mon espace</a>
+  </div>
+
+  <ng-template #annule>
+    <div class="carte">
+      <div class="icone">↩️</div>
+      <h1>Paiement annulé</h1>
+      <p>Aucun montant n'a été débité. Vous pouvez souscrire à nouveau quand vous le souhaitez.</p>
+      <a routerLink="/mon-espace" class="btn-fill">Retour à mon espace</a>
+    </div>
+  </ng-template>
+</div>

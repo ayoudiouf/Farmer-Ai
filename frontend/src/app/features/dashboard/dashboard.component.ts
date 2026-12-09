@@ -146,16 +146,8 @@ export class DashboardComponent implements OnInit {
     });
   }
 
-  paiementActif = false;
-
   souscrireAbonnement(plan: string): void {
     this.erreurAbonnement = null;
-
-    if (!this.paiementActif) {
-      this.erreurAbonnement = "🚧 Le paiement en ligne est en cours d'intégration. Cette fonctionnalité sera bientôt disponible. Merci de votre patience !";
-      return;
-    }
-
     this.chargementAbonnement = true;
     this.paymentService.abonner(plan).subscribe({
       next: (res) => {
