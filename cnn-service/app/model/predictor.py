@@ -40,7 +40,7 @@ class DiseasePredictor:
             return
 
         model = PlantDiseaseCNN(num_classes=len(CLASSES))
-        model.load_state_dict(torch.load(CHECKPOINT_PATH, map_location=self.device))
+        model.load_state_dict(torch.load(CHECKPOINT_PATH, map_location=self.device, weights_only=True))
         model.to(self.device)
         model.eval()
         self.model = model
